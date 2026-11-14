@@ -1,45 +1,126 @@
-**Edit a file, create a new file, and clone from Bitbucket in under 2 minutes**
+# logos-cdi
 
-When you're done, you can delete the content in this README and update the file with details for others getting started with your repository.
+Biblioteca de **Injeção de Dependência com Contextos Hierárquicos** (CDI — Contexts and Dependency Injection) para Python 3.14+.
 
-*We recommend that you open this README in another tab as you perform the tasks below. You can [watch our video](https://youtu.be/0ocf7u76WSo) for a full demo of all the steps in this tutorial. Open the video in a new tab to avoid leaving Bitbucket.*
+Permite organizar recursos (parâmetros, serviços, referências) em contextos aninhados, com resolução preguiçosa e suporte a auto referência circular.
 
----
+## Instalação
 
-## Edit a file
+```bash
+uv add logos-cdi
+# ou
+pip install logos-cdi
+```
 
-You’ll start by editing this README file to learn how to edit a file in Bitbucket.
+Requer Python >= 3.14. Sem dependências externas.
 
-1. Click **Source** on the left side.
-2. Click the README.md link from the list of files.
-3. Click the **Edit** button.
-4. Delete the following text: *Delete this line to make a change to the README from Bitbucket.*
-5. After making your change, click **Commit** and then **Commit** again in the dialog. The commit page will open and you’ll see the change you just made.
-6. Go back to the **Source** page.
+## Exemplo rápido
 
----
+```python
+from logos_cdi.abstract import AbstractContext
+from logos_cdi.application import Application, AbstractModule
+from logos_cdi.container import Container
+from logos_cdi.references import Reference, Group
+from logos_cdi.resources import Parameter
 
-## Create a file
 
-Next, you’ll add a new file to this repository.
+class SampleModule(AbstractModule):
 
-1. Click the **New file** button at the top of the **Source** page.
-2. Give the file a filename of **contributors.txt**.
-3. Enter your name in the empty file space.
-4. Click **Commit** and then **Commit** again in the dialog.
-5. Go back to the **Source** page.
+    def define_context(self, context: AbstractContext) -> AbstractContext:
+        return context.nested(Container({
+            'parameter.foo': Parameter('foo'),
+            'parameter.bar': Reference('parameter.foo'),       # aponta para parameter.foo
+            'parameter.group': Group(r'parameter\.(?P<name>.*)'),  # agrupa por regex
+        }))
 
-Before you move on, go ahead and explore the repository. You've already seen the **Source** page, but check out the **Commits**, **Branches**, and **Settings** pages.
 
----
+app = Application(modules=[SampleModule()])
 
-## Clone a repository
+print(app.get('parameter.foo'))    # 'foo'
+print(app.get('parameter.bar'))    # 'foo' (resolvido via referência)
+print(app.get('parameter.group'))  # {'foo': 'foo', 'bar': 'foo', 'group': {...}}
+```
 
-Use these steps to clone from SourceTree, our client for using the repository command-line free. Cloning allows you to work on your files locally. If you don't yet have SourceTree, [download and install first](https://www.sourcetreeapp.com/). If you prefer to clone from the command line, see [Clone a repository](https://confluence.atlassian.com/x/4whODQ).
+O `parameter.group` inclui **auto referência circular**: `group['group'] is group`.
 
-1. You’ll see the clone button under the **Source** heading. Click that button.
-2. Now click **Check out in SourceTree**. You may need to create a SourceTree account or log in.
-3. When you see the **Clone New** dialog in SourceTree, update the destination path and name if you’d like to and then click **Clone**.
-4. Open the directory you just created to see your repository’s files.
+## Conceitos
 
-Now that you're more familiar with your Bitbucket repository, go ahead and add a new file locally. You can [push your change back to Bitbucket with SourceTree](https://confluence.atlassian.com/x/iqyBMg), or you can [add, commit,](https://confluence.atlassian.com/x/8QhODQ) and [push from the command line](https://confluence.atlassian.com/x/NQ0zDQ).
+```
+Application  (raiz, sem parent)
+  └── Context  (hierárquico: parent → children)
+        └── Container  (mapeia nome → Resource)
+              ├── Parameter   → valor literal, resolve referências aninhadas
+              ├── Service     → instancia classe com parâmetros injetados
+              └── Reference   → ponteiro para outro recurso:
+                    ├── Class          → importa classe por path (ex: 'meu_modulo.MinhaClasse')
+                    ├── Reference      → resolve outro recurso pelo nome
+                    ├── CurrentContext → retorna o próprio contexto
+                    ├── Self           → resolve o recurso atual no contexto
+                    ├── Decorated      → delega para outro contexto
+                    └── Group          → agrupa recursos por regex (com auto referência)
+```
+
+### Hierarquia de contextos
+
+Cada `Context` pode ter um `parent` e vários `children`. A resolução (`has`/`get`) sobe na hierarquia:
+
+```python
+root = Context(Container({'db.host': Parameter('localhost')}))
+child = root.nested(Container({'db.port': Parameter(5432)}))
+
+child.get('db.host')   # 'localhost'  (encontrou no parent)
+child.get('db.port')   # 5432         (encontrou no próprio container)
+```
+
+### Módulos
+
+`AbstractModule.define_context()` recebe um contexto e retorna um novo (geralmente aninhado). A `Application` encadeia todos os módulos em sequência — módulos posteriores têm prioridade (shadowing).
+
+## Referência dos componentes
+
+### Resources
+
+| Classe | Descrição |
+|---|---|
+| `Parameter(value)` | Valor literal. Resolve recursivamente `AbstractReference` e `AbstractResource` aninhados em dicts/listas. |
+| `Service(class_or_factory, parameters)` | Instancia uma classe (por path string ou `Reference`) com kwargs injetados. |
+
+### References
+
+| Classe | Descrição |
+|---|---|
+| `Class('modulo.Classe')` | Importa e retorna a classe dinamicamente. |
+| `Reference('nome')` | Resolve outro recurso pelo nome no contexto. |
+| `CurrentContext()` | Retorna o próprio contexto. |
+| `Self()` | Resolve o recurso atual (`context.get(name)`). |
+| `Decorated(ctx)` | Delega a resolução para outro contexto. |
+| `Group(pattern, lazy=False)` | Agrupa recursos que casam com o regex. `lazy=True` retorna `Reference`s não resolvidas; `lazy=False` resolve os valores e suporta auto referência circular. |
+
+### Exceções
+
+| Classe | Quando ocorre |
+|---|---|
+| `ResourceNotFoundException` | `get()` chamado para um nome inexistente. Tem `.resource_name` e `.container`. |
+| `CDIException` | Classe base das exceções do logos-cdi. |
+
+## Testes
+
+```bash
+uv run pytest -v
+```
+
+79 testes cobrindo todos os módulos: container, context, application, resources, references, errors e integração.
+
+## Estrutura do projeto
+
+```
+src/logos_cdi/
+├── abstract.py       # ABCs: AbstractContainer, AbstractContext, AbstractResource, AbstractReference
+├── container.py      # Container: armazena recursos por nome e resolve
+├── context.py        # Context: hierarquia parent/children com lookup recursivo
+├── application.py    # Application + AbstractModule: ponto de entrada e módulos
+├── resources.py      # Parameter, Service
+├── references.py     # Class, Reference, CurrentContext, Self, Decorated, Group
+└── error.py          # CDIException, ResourceNotFoundException
+tests/                # 79 testes unitários e de integração
+```

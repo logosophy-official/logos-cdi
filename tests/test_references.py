@@ -1,0 +1,163 @@
+import pytest
+
+from logos_cdi.abstract import AbstractContext
+from logos_cdi.container import Container
+from logos_cdi.context import Context
+from logos_cdi.error import ResourceNotFoundException
+from logos_cdi.references import (
+    Class, Reference, CurrentContext, Decorated, Self, Group,
+)
+from logos_cdi.resources import Parameter
+
+
+class TestClass:
+
+    def test_resolve_builtin_class(self):
+        context = Context(Container({}))
+        ref = Class('builtins.dict')
+        assert ref.get(context, 'any_name') is dict
+
+    def test_resolve_custom_class(self):
+        context = Context(Container({}))
+        ref = Class('logos_cdi.resources.Parameter')
+        assert ref.get(context, 'any_name') is Parameter
+
+    def test_resolve_via_container(self):
+        context = Context(Container({
+            'my_class': Class('builtins.list'),
+        }))
+        assert context.get('my_class') is list
+
+
+class TestReference:
+
+    def test_resolve_existing_resource(self):
+        context = Context(Container({'foo': Parameter('bar')}))
+        ref = Reference('foo')
+        assert ref.get(context, 'test') == 'bar'
+
+    def test_resolve_missing_raises(self):
+        context = Context(Container({}))
+        ref = Reference('missing')
+        with pytest.raises(ResourceNotFoundException):
+            ref.get(context, 'test')
+
+    def test_chained_references(self):
+        context = Context(Container({
+            'a': Parameter('value'),
+            'b': Reference('a'),
+            'c': Reference('b'),
+        }))
+        assert context.get('c') == 'value'
+
+
+class TestCurrentContext:
+
+    def test_returns_context(self):
+        context = Context(Container({}))
+        ref = CurrentContext()
+        assert ref.get(context, 'test') is context
+
+
+class TestSelf:
+
+    def test_returns_value_from_same_context(self):
+        context = Context(Container({'key': Parameter('val')}))
+        ref = Self()
+        assert ref.get(context, 'key') == 'val'
+
+
+class TestDecorated:
+
+    def test_delegates_to_decorated_context(self):
+        # Decorated.get(context, name) calls decorated_context.get(name, context)
+        # So the resource name must exist in the decorated context too
+        inner = Context(Container({'shared': Parameter('inner_val')}))
+        outer = Context(Container({
+            'shared': Parameter('outer_val'),
+            'ref': Decorated(inner),
+        }))
+        # 'ref' resolves via Decorated -> inner.get('ref') -> not found
+        # Instead, register Decorated under the same name as in inner:
+        outer2 = Context(Container({
+            'shared': Decorated(inner),
+        }))
+        assert outer2.get('shared') == 'inner_val'
+
+    def test_decorated_missing_in_decorated_raises(self):
+        inner = Context(Container({}))
+        context = Context(Container({'x': Decorated(inner)}))
+        with pytest.raises(ResourceNotFoundException):
+            context.get('x')
+
+
+class TestGroup:
+
+    def test_group_matches_pattern(self):
+        context = Context(Container({
+            'app.host': Parameter('localhost'),
+            'app.port': Parameter(8080),
+            'other.key': Parameter('ignored'),
+        }))
+        group = Group(r'app\.(?P<name>.*)')
+        result = group.get(context, 'test')
+        assert result == {'host': 'localhost', 'port': 8080}
+
+    def test_group_lazy_returns_references(self):
+        context = Context(Container({
+            'app.host': Parameter('localhost'),
+        }))
+        group = Group(r'app\.(?P<name>.*)', lazy=True)
+        result = group.get(context, 'test')
+        assert 'host' in result
+        assert isinstance(result['host'], Reference)
+
+    def test_group_includes_parent_resources(self):
+        parent = Context(Container({
+            'app.parent_key': Parameter('parent_val'),
+        }))
+        child = parent.nested(Container({
+            'app.child_key': Parameter('child_val'),
+        }))
+        group = Group(r'app\.(?P<name>.*)')
+        result = group.get(child, 'test')
+        assert result['parent_key'] == 'parent_val'
+        assert result['child_key'] == 'child_val'
+
+    def test_group_self_reference(self):
+        context = Context(Container({
+            'parameter.foo': Parameter('foo'),
+            'parameter.group': Group(r'parameter\.(?P<name>.*)'),
+        }))
+        result = context.get('parameter.group')
+        assert result['foo'] == 'foo'
+        assert result['group'] is result  # circular self-reference
+
+    def test_group_empty_when_no_match(self):
+        context = Context(Container({
+            'other.key': Parameter('val'),
+        }))
+        group = Group(r'app\.(?P<name>.*)')
+        result = group.get(context, 'test')
+        assert result == {}
+
+    def test_group_via_container(self):
+        context = Context(Container({
+            'db.host': Parameter('localhost'),
+            'db.port': Parameter(5432),
+            'db.group': Group(r'db\.(?P<name>.*)'),
+        }))
+        result = context.get('db.group')
+        assert result['host'] == 'localhost'
+        assert result['port'] == 5432
+        assert result['group'] is result
+
+    def test_group_resolves_reference_values(self):
+        context = Context(Container({
+            'cfg.a': Parameter('A'),
+            'cfg.b': Reference('cfg.a'),
+            'cfg.group': Group(r'cfg\.(?P<name>.*)'),
+        }))
+        result = context.get('cfg.group')
+        assert result['a'] == 'A'
+        assert result['b'] == 'A'

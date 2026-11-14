@@ -1,0 +1,47 @@
+from abc import ABC, abstractmethod
+from typing import Iterable, Optional, Mapping, Any
+from logos_cdi.abstract import AbstractContext, AbstractResource, AbstractContainer
+from logos_cdi.container import Container
+from logos_cdi.context import Context
+from logos_cdi.resources import Parameter
+
+
+class AbstractModule(ABC):
+
+    @abstractmethod
+    def define_context(self, context: AbstractContext) -> AbstractContext: ...
+
+
+
+class Application(AbstractModule, AbstractContext):
+
+    def __init__(self, modules: Iterable[AbstractModule]) -> None:
+        super().__init__()
+        self._modules = modules
+        self._context = self.define_context(Context(Container({
+            'application': Parameter(self)
+        })))
+
+    def define_context(self, context: AbstractContext) -> AbstractContext:
+        for module in self._modules:
+            context = module.define_context(context)
+        return context
+
+    def nested(self, container: AbstractContainer) -> AbstractContext:
+        return self._context.nested(container)
+
+    def parent(self) -> Optional[AbstractContext]:
+        return None
+
+    def children(self) -> Iterable[AbstractContext]:
+        return self._context.children()
+
+    def has(self, name: str, context: Optional[AbstractContext] = None) -> bool:
+        return self._context.has(name, context)
+
+    def get(self, name: str, context: Optional[AbstractContext] = None) -> Any:
+        return self._context.get(name, context)
+
+    def resources(self, context: Optional[AbstractContext] = None) -> Mapping[str, AbstractResource]:
+        return self._context.resources(context)
+
