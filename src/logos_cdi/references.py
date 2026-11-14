@@ -48,6 +48,17 @@ class Self(AbstractReference):
         return context.get(name)
 
 
+class Method(AbstractReference):
+
+    def __init__(self, resource_name: str, method_name: str):
+        super().__init__()
+        self.resource_name = resource_name
+        self.method_name = method_name
+
+    def get(self, context: AbstractContext, name: str) -> Any:
+        return getattr(context.get(self.resource_name), self.method_name)
+
+
 class Group(AbstractReference):
 
     def __init__(self, pattern: str, lazy: bool = False):

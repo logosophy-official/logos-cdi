@@ -1,13 +1,10 @@
 [project]
 name = "logos-cdi"
 version = "0.1.0"
-description = "Add your description here"
+description = "Hierarchical CDI (Contexts and Dependency Injection) container for Python with circular reference support"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = []
-
-[project.scripts]
-logos-cdi = "logos_cdi:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

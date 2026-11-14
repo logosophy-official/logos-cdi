@@ -5,7 +5,7 @@ from logos_cdi.container import Container
 from logos_cdi.context import Context
 from logos_cdi.error import ResourceNotFoundException
 from logos_cdi.references import (
-    Class, Reference, CurrentContext, Decorated, Self, Group,
+    Class, Reference, CurrentContext, Decorated, Self, Method, Group,
 )
 from logos_cdi.resources import Parameter
 
@@ -65,6 +65,69 @@ class TestSelf:
         context = Context(Container({'key': Parameter('val')}))
         ref = Self()
         assert ref.get(context, 'key') == 'val'
+
+
+class Greeter:
+
+    def hello(self):
+        return 'hello!'
+
+    def bye(self):
+        return 'bye!'
+
+    @property
+    def name(self):
+        return 'greeter'
+
+
+class TestMethod:
+
+    def test_returns_bound_method(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+        }))
+        ref = Method('greeter', 'hello')
+        method = ref.get(context, 'test')
+        assert callable(method)
+        assert method() == 'hello!'
+
+    def test_returns_property(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+        }))
+        ref = Method('greeter', 'name')
+        assert ref.get(context, 'test') == 'greeter'
+
+    def test_via_container(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+            'say_hello': Method('greeter', 'hello'),
+            'say_bye': Method('greeter', 'bye'),
+        }))
+        assert context.get('say_hello')() == 'hello!'
+        assert context.get('say_bye')() == 'bye!'
+
+    def test_missing_resource_raises(self):
+        context = Context(Container({}))
+        ref = Method('nonexistent', 'method')
+        with pytest.raises(ResourceNotFoundException):
+            ref.get(context, 'test')
+
+    def test_missing_attribute_raises(self):
+        context = Context(Container({
+            'obj': Parameter(object()),
+        }))
+        ref = Method('obj', 'nonexistent_attr')
+        with pytest.raises(AttributeError):
+            ref.get(context, 'test')
+
+    def test_resolves_resource_through_reference_chain(self):
+        context = Context(Container({
+            'alias': Reference('greeter'),
+            'greeter': Parameter(Greeter()),
+            'hi': Method('alias', 'hello'),
+        }))
+        assert context.get('hi')() == 'hello!'
 
 
 class TestDecorated:

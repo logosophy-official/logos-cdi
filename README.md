@@ -2,9 +2,16 @@
 
 Biblioteca de **Injeção de Dependência com Contextos Hierárquicos** (CDI — Contexts and Dependency Injection) para Python 3.14+.
 
-Permite organizar recursos (parâmetros, serviços, referências) em contextos aninhados, com resolução preguiçosa e suporte a auto referência circular.
+Permite organizar recursos (parâmetros, serviços, referências) em contextos aninhados, com resolução preguiçosa e suporte a referências circulares (auto referência em grupos e em serviços).
+
+É uma biblioteca pura — sem CLI. Um projeto separado pode usar o `logos-cdi` como dependência para expor uma interface de linha de comando.
 
 ## Instalação
+
+```toml
+# pyproject.toml do projeto que vai usar
+dependencies = ["logos-cdi"]
+```
 
 ```bash
 uv add logos-cdi
@@ -29,8 +36,8 @@ class SampleModule(AbstractModule):
     def define_context(self, context: AbstractContext) -> AbstractContext:
         return context.nested(Container({
             'parameter.foo': Parameter('foo'),
-            'parameter.bar': Reference('parameter.foo'),       # aponta para parameter.foo
-            'parameter.group': Group(r'parameter\.(?P<name>.*)'),  # agrupa por regex
+            'parameter.bar': Reference('parameter.foo'),          # aponta para parameter.foo
+            'parameter.group': Group(r'parameter\.(?P<name>.*)'), # agrupa por regex
         }))
 
 
@@ -43,6 +50,22 @@ print(app.get('parameter.group'))  # {'foo': 'foo', 'bar': 'foo', 'group': {...}
 
 O `parameter.group` inclui **auto referência circular**: `group['group'] is group`.
 
+### Serviço com auto referência
+
+```python
+from logos_cdi.references import Self
+from logos_cdi.resources import Service
+
+class Node:
+    def __init__(self, ref):
+        self.ref = ref   # recebe a própria instância (ciclo seguro)
+
+# 'node': Service('meu_modulo.Node', {'ref': Self()})
+# app.get('node').ref is app.get('node')  →  True
+```
+
+O `Service` usa um generator interno com `safe_reference()`: ele cria a instância com `object.__new__`, a expõe via `yield` antes de chamar `__init__`, e só então injeta os parâmetros. Isso permite que `Self()` (ou referências circulares entre serviços) recebam a instância parcial durante a resolução.
+
 ## Conceitos
 
 ```
@@ -50,12 +73,13 @@ Application  (raiz, sem parent)
   └── Context  (hierárquico: parent → children)
         └── Container  (mapeia nome → Resource)
               ├── Parameter   → valor literal, resolve referências aninhadas
-              ├── Service     → instancia classe com parâmetros injetados
+              ├── Service     → instancia classe/factory com parâmetros injetados (ciclo seguro)
               └── Reference   → ponteiro para outro recurso:
                     ├── Class          → importa classe por path (ex: 'meu_modulo.MinhaClasse')
                     ├── Reference      → resolve outro recurso pelo nome
                     ├── CurrentContext → retorna o próprio contexto
                     ├── Self           → resolve o recurso atual no contexto
+                    ├── Method         → retorna um método/atributo de outro recurso
                     ├── Decorated      → delega para outro contexto
                     └── Group          → agrupa recursos por regex (com auto referência)
 ```
@@ -83,7 +107,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 | Classe | Descrição |
 |---|---|
 | `Parameter(value)` | Valor literal. Resolve recursivamente `AbstractReference` e `AbstractResource` aninhados em dicts/listas. |
-| `Service(class_or_factory, parameters)` | Instancia uma classe (por path string ou `Reference`) com kwargs injetados. |
+| `Service(class_or_factory, parameters)` | Instancia uma classe (por path string ou `Reference`) com kwargs injetados. Se `class_or_factory` não for uma classe, é tratada como factory e recebe uma callable lazy para os parâmetros. Usa `safe_reference()` para suportar ciclos. |
 
 ### References
 
@@ -93,8 +117,15 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 | `Reference('nome')` | Resolve outro recurso pelo nome no contexto. |
 | `CurrentContext()` | Retorna o próprio contexto. |
 | `Self()` | Resolve o recurso atual (`context.get(name)`). |
+| `Method('recurso', 'atributo')` | Resolve outro recurso e retorna um método/atributo dele via `getattr`. |
 | `Decorated(ctx)` | Delega a resolução para outro contexto. |
 | `Group(pattern, lazy=False)` | Agrupa recursos que casam com o regex. `lazy=True` retorna `Reference`s não resolvidas; `lazy=False` resolve os valores e suporta auto referência circular. |
+
+### Utilidades
+
+| Função | Descrição |
+|---|---|
+| `safe_reference()` | Decorator para métodos geradores. Usa `WeakKeyDictionary` + `ContextVar` para que chamadas recursivas durante a resolução recebam o valor parcial (último `yield`), quebrando ciclos. Resetado após a execução (inclusive em caso de exceção). |
 
 ### Exceções
 
@@ -109,18 +140,20 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 uv run pytest -v
 ```
 
-79 testes cobrindo todos os módulos: container, context, application, resources, references, errors e integração.
+103 testes cobrindo todos os módulos: container, context, application, resources, references (incl. `Method`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
 ```
 src/logos_cdi/
+├── __init__.py       # docstring do pacote
 ├── abstract.py       # ABCs: AbstractContainer, AbstractContext, AbstractResource, AbstractReference
 ├── container.py      # Container: armazena recursos por nome e resolve
 ├── context.py        # Context: hierarquia parent/children com lookup recursivo
 ├── application.py    # Application + AbstractModule: ponto de entrada e módulos
-├── resources.py      # Parameter, Service
-├── references.py     # Class, Reference, CurrentContext, Self, Decorated, Group
+├── resources.py      # Parameter, Service (com safe_reference)
+├── references.py     # Class, Reference, CurrentContext, Self, Method, Decorated, Group
+├── util.py           # safe_reference: decorator ciclo-seguro para geradores
 └── error.py          # CDIException, ResourceNotFoundException
-tests/                # 79 testes unitários e de integração
+tests/                # 103 testes unitários e de integração
 ```
