@@ -1,0 +1,22 @@
+image: python:3.14
+
+pipelines:
+  default:
+    - step:
+        name: Test
+        script:
+          - pip install uv
+          - uv sync --dev
+          - uv run pytest -q
+
+  tags:
+    v*:
+      - step:
+          name: Build and publish to Bitbucket Packages
+          script:
+            - pip install uv
+            - uv build
+            - uv publish \
+                --publish-url "https://pypi.apkg.io/${BITBUCKET_WORKSPACE}/" \
+                --username "${BITBUCKET_PACKAGES_USERNAME}" \
+                --password "${BITBUCKET_PACKAGES_TOKEN}"

@@ -8,10 +8,24 @@ Permite organizar recursos (parâmetros, serviços, referências) em contextos a
 
 ## Instalação
 
-```toml
-# pyproject.toml do projeto que vai usar
-dependencies = ["logos-cdi"]
+A partir do registro privado do Bitbucket Packages (`pypi.apkg.io/<workspace>`):
+
+```bash
+# pip
+pip install logos-cdi \
+  --index-url https://<email>:<api-token>@pypi.apkg.io/logos_cdi/
+
+# uv — no pyproject.toml do projeto consumidor:
+# [tool.uv.sources]
+# logos-cdi = { index = "bitbucket" }
+# [[tool.uv.index]]
+# name = "bitbucket"
+# url = "https://pypi.apkg.io/logos_cdi"
+# explicit = true
+uv add logos-cdi==0.1.0
 ```
+
+Ou do PyPI público, se publicado lá:
 
 ```bash
 uv add logos-cdi
@@ -20,6 +34,24 @@ pip install logos-cdi
 ```
 
 Requer Python >= 3.14. Sem dependências externas.
+
+## Publicação
+
+O publish é feito pelo **Bitbucket Pipelines** ao criar uma tag `v*` (ex: `v0.1.0`). O pipeline usa as credenciais nativas `BITBUCKET_PACKAGES_USERNAME` / `BITBUCKET_PACKAGES_TOKEN`, sem token no código — veja `bitbucket-pipelines.yml`.
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0   # dispara o publish para https://pypi.apkg.io/logos_cdi/
+```
+
+Publish manual local (requer API token com scope `write:package:bitbucket`):
+
+```bash
+uv build
+uv publish \
+  --publish-url https://pypi.apkg.io/logos_cdi/ \
+  --username <email> --password <api-token>
+```
 
 ## Exemplo rápido
 
