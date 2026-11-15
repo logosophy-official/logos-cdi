@@ -13,6 +13,8 @@ pipelines:
       - step:
           name: Build and publish to Bitbucket Packages
           script:
+            - uv cache clean
+            - git clean -fdx
             - uv build --out-dir dist
             - ls -la dist/
             - export UV_PUBLISH_USERNAME="${BITBUCKET_PACKAGES_USERNAME}"
