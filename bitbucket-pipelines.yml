@@ -15,7 +15,7 @@ pipelines:
           script:
             - uv cache clean
             - git clean -fdx
-            - uv build --out-dir dist
+            - uv build --wheel --out-dir dist
             - ls -la dist/
             - export UV_PUBLISH_USERNAME="${BITBUCKET_PACKAGES_USERNAME}"
             - export UV_PUBLISH_PASSWORD="${BITBUCKET_PACKAGES_TOKEN}"
