@@ -15,8 +15,9 @@ pipelines:
           name: Build and publish to Bitbucket Packages
           script:
             - pip install uv
-            - uv build
-            - uv publish \
+            - uv build --out-dir dist
+            - ls -la dist/
+            - uv publish dist/* \
                 --publish-url "https://pypi.apkg.io/${BITBUCKET_WORKSPACE}/" \
                 --username "${BITBUCKET_PACKAGES_USERNAME}" \
                 --password "${BITBUCKET_PACKAGES_TOKEN}"
