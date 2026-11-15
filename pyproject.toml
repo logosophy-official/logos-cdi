@@ -18,3 +18,9 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[[tool.uv.index]]
+name = "bitbucket"
+url = "https://pypi.apkg.io/logos_cdi"
+publish-url = "https://pypi.apkg.io/logos_cdi"
+explicit = true

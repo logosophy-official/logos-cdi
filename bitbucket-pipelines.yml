@@ -15,7 +15,6 @@ pipelines:
           script:
             - uv build --out-dir dist
             - ls -la dist/
-            - export UV_PUBLISH_URL="https://pypi.apkg.io/${BITBUCKET_WORKSPACE}/"
             - export UV_PUBLISH_USERNAME="${BITBUCKET_PACKAGES_USERNAME}"
             - export UV_PUBLISH_PASSWORD="${BITBUCKET_PACKAGES_TOKEN}"
-            - uv publish dist/*
+            - uv publish --index bitbucket dist/*
