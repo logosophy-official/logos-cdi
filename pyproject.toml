@@ -22,5 +22,5 @@ pythonpath = ["src"]
 [[tool.uv.index]]
 name = "github"
 url = "https://pypi.pkg.github.com/logosophy"
-publish-url = "https://pypi.pkg.github.com/logosophy/logos-cdi"
+publish-url = "https://pypi.pkg.github.com/logosophy/logos-cdi/"
 explicit = true
