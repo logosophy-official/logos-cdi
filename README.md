@@ -8,22 +8,24 @@ Permite organizar recursos (parâmetros, serviços, referências) em contextos a
 
 ## Instalação
 
-A partir do registro privado do Bitbucket Packages (`pypi.apkg.io/<workspace>`):
+A partir do registro privado do GitHub Packages (`pypi.pkg.github.com/logosophy`):
 
 ```bash
 # pip
 pip install logos-cdi \
-  --index-url https://<email>:<api-token>@pypi.apkg.io/logos_cdi/
+  --index-url https://<github-user>:<token>@pypi.pkg.github.com/logosophy/
 
 # uv — no pyproject.toml do projeto consumidor:
 # [tool.uv.sources]
-# logos-cdi = { index = "bitbucket" }
+# logos-cdi = { index = "github" }
 # [[tool.uv.index]]
-# name = "bitbucket"
-# url = "https://pypi.apkg.io/logos_cdi"
+# name = "github"
+# url = "https://pypi.pkg.github.com/logosophy"
 # explicit = true
 uv add logos-cdi==0.1.0
 ```
+
+O token precisa ter o scope `read:packages`.
 
 Ou do PyPI público, se publicado lá:
 
@@ -37,20 +39,21 @@ Requer Python >= 3.14. Sem dependências externas.
 
 ## Publicação
 
-O publish é feito pelo **Bitbucket Pipelines** ao criar uma tag `v*` (ex: `v0.1.0`). O pipeline usa as credenciais nativas `BITBUCKET_PACKAGES_USERNAME` / `BITBUCKET_PACKAGES_TOKEN`, sem token no código — veja `bitbucket-pipelines.yml`.
+O publish é feito pelo **GitHub Actions** (`.github/workflows/ci.yml`) ao criar uma tag `v*` (ex: `v0.1.0`). O job `publish` usa o `GITHUB_TOKEN` automático com permissão `packages: write`, sem token no código.
 
 ```bash
 git tag v0.1.0
-git push origin v0.1.0   # dispara o publish para https://pypi.apkg.io/logos_cdi/
+git push origin v0.1.0   # dispara o publish para https://pypi.pkg.github.com/logosophy/
 ```
 
-Publish manual local (requer API token com scope `write:package:bitbucket`):
+Publish manual local (requer token com scope `write:packages`):
 
 ```bash
-uv build
+uv build --wheel
 uv publish \
-  --publish-url https://pypi.apkg.io/logos_cdi/ \
-  --username <email> --password <api-token>
+  --index github \
+  --username <github-user> --password <token> \
+  dist/*
 ```
 
 ## Exemplo rápido

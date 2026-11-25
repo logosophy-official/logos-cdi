@@ -30,6 +30,7 @@ jobs:
     container: ghcr.io/astral-sh/uv:python3.14-bookworm
     permissions:
       contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -39,8 +40,8 @@ jobs:
         run: uv build --wheel --out-dir dist
       - name: List artifacts
         run: ls -la dist/
-      - name: Publish to Bitbucket Packages
+      - name: Publish to GitHub Packages
         env:
-          UV_PUBLISH_USERNAME: ${{ secrets.BITBUCKET_PACKAGES_USERNAME }}
-          UV_PUBLISH_PASSWORD: ${{ secrets.BITBUCKET_PACKAGES_TOKEN }}
-        run: uv publish --index bitbucket dist/*
+          UV_PUBLISH_USERNAME: ${{ github.actor }}
+          UV_PUBLISH_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: uv publish --index github dist/*
