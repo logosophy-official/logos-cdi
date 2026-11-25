@@ -40,7 +40,6 @@ class Service(AbstractResource):
             parameters = Parameter(self._parameters).resolve(context, name)
             instance.__init__(**parameters)
         else:
-            for item in factory(lambda: Parameter(self._parameters).resolve(context, name)):
-                yield item
+            yield from factory(lambda: Parameter(self._parameters).resolve(context, name))
 
 
