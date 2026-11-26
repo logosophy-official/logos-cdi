@@ -1,0 +1,64 @@
+# AGENTS.md — padrões do logos-cdi
+
+Biblioteca pura de CDI (Contexts and Dependency Injection) hierárquico para Python 3.14+, com suporte a referências circulares. Sem CLI próprio, sem dependências de runtime.
+
+## Ferramentas e comandos
+
+- Gerenciador: **uv** (backend `uv_build`). Python `>=3.14` (ver `.python-version`).
+- Instalar deps de dev: `uv sync --dev`
+- Testes: `uv run pytest -q` (config em `pyproject.toml`: `testpaths = ["tests"]`, `pythonpath = ["src"]`)
+- Build: `uv build --wheel --out-dir dist` (só wheel; `dist/` é ignorado no git)
+- Publish local no Gemfury: `fury push dist/*` com `FURY_TOKEN` no ambiente
+
+## Estrutura
+
+```
+src/logos_cdi/
+├── abstract.py      # ABCs: AbstractContainer, AbstractContext, AbstractResource, AbstractReference
+├── container.py     # Container: mapeia nome -> AbstractResource
+├── context.py       # Context: hierarquia parent/children, lookup sobe na árvore
+├── application.py   # Application + AbstractModule (ponto de entrada, encadeia módulos)
+├── resources.py     # Parameter (valor literal, resolve aninhados), Service (instancia classe/factory)
+├── references.py    # Class, Reference, CurrentContext, Self, Method, Decorated, Group
+├── util.py          # safe_reference(): decorator ciclo-seguro para geradores
+└── error.py         # CDIException, ResourceNotFoundException
+tests/               # um test_<modulo>.py por módulo + conftest.py com fixtures
+```
+
+## Convenções de código
+
+- `from __future__ import annotations` no topo dos módulos; imports absolutos do pacote (`from logos_cdi.x import y`).
+- Contratos em `abstract.py` como ABCs; implementações concretas nos demais módulos. Toda classe pública implementa uma ABC.
+- Recursos implementam `resolve(context, name='anonymous')`; referências implementam `get(context, name)` e herdam `resolve` que delega a `get`.
+- Nomes de recursos usan notação com ponto (`parameter.foo`); `Group` casa nomes com regex e expõe o grupo nomeado `(?P<name>...)`.
+- Erros em `error.py`: `CDIException(message, container)` guarda `.container`; `ResourceNotFoundException(resource_name, container)` guarda `.resource_name`.
+- `Service` instancia com `object.__new__`, faz `yield` da instância antes de chamar `__init__` e injeta os parâmetros depois — sempre decorado com `@safe_reference()` para suportar ciclos (`Self()` e referências circulares entre serviços).
+- `safe_reference()` usa `WeakKeyDictionary` + `ContextVar`; o valor retornado é o último `yield`.
+- Tipagem com `typing` (`Any`, `Mapping`, `Optional`, `Iterable`, `Type`, `Union`). Checagem de erro curta pode ir na mesma linha (`if resource is None: raise ...`).
+- **Line endings**: os fontes `.py` usam **CRLF** (padrão Windows). Preserve CRLF ao editar/criar arquivos Python.
+
+## Testes
+
+- pytest com classes `TestX` e métodos `test_*`; um arquivo `tests/test_<modulo>.py` por módulo.
+- Fixtures compartilhadas em `tests/conftest.py` (`app`, `empty_context`, `context_with_param`).
+- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 103 testes).
+
+## CI e publish (GitHub Actions)
+
+- Workflow: `.github/workflows/ci.yml`. Roda em `container: ghcr.io/astral-sh/uv:python3.14-bookworm`, `actions/checkout@v7`.
+- Job `test`: em push na `main` e em PRs — `uv sync --dev` + `uv run pytest -q`.
+- Job `publish`: em tags `v*` (e `workflow_dispatch` manual) — build da wheel, instala o binário oficial do CLI `fury` (release `gemfury/cli` v1.0.0) e roda `fury push --yes --no-input dist/*` com o secret `FURY_TOKEN`.
+- Pacote publicado no Gemfury privado da conta `logosophy`: leitura `https://pypi.fury.io/logosophy/`, upload `https://push.fury.io/logosophy/` (índice `fury` no `pyproject.toml`, `explicit = true`).
+- **Não existe PyPI no GitHub Packages** — não tente publicar lá.
+
+## Git e release
+
+- Branch principal: `main`. Remotes: `origin` = GitHub (HTTPS), `bitbucket` = Bitbucket legado (SSH).
+- Commits são assinados com SSH via 1Password (`commit.gpgsign=true`, `gpg.format=ssh`). No WSL a assinatura falha — use `git -c commit.gpgsign=false commit ...`.
+- Release: bump de `version` no `pyproject.toml`, tag anotada `vX.Y.Z`, `git push origin main` e `git push origin vX.Y.Z` — a tag dispara o publish automático no Gemfury.
+
+## Restrições
+
+- Não adicione dependências de runtime (`dependencies = []` é proposital).
+- Não crie CLI/entry point neste pacote.
+- Não commite `dist/`, `.venv/`, caches (já no `.gitignore`).
