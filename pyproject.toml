@@ -20,7 +20,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [[tool.uv.index]]
-name = "github"
-url = "https://pypi.pkg.github.com/logosophy"
-publish-url = "https://pypi.pkg.github.com/logosophy/logos-cdi/"
+name = "fury"
+url = "https://pypi.fury.io/logosophy/"
+publish-url = "https://push.fury.io/logosophy/"
 explicit = true

@@ -30,7 +30,6 @@ jobs:
     container: ghcr.io/astral-sh/uv:python3.14-bookworm
     permissions:
       contents: read
-      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -40,8 +39,9 @@ jobs:
         run: uv build --wheel --out-dir dist
       - name: List artifacts
         run: ls -la dist/
-      - name: Publish to GitHub Packages
+      - name: Publish to Gemfury
         env:
-          UV_PUBLISH_USERNAME: ${{ github.actor }}
-          UV_PUBLISH_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        run: uv publish --index github dist/*
+          FURY_TOKEN: ${{ secrets.FURY_TOKEN }}
+        run: |
+          uv tool install gemfury
+          fury push --yes --no-input dist/*

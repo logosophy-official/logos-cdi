@@ -8,24 +8,24 @@ Permite organizar recursos (parâmetros, serviços, referências) em contextos a
 
 ## Instalação
 
-A partir do registro privado do GitHub Packages (`pypi.pkg.github.com/logosophy`):
+A partir do registro privado do Gemfury (`pypi.fury.io/logosophy/`):
 
 ```bash
 # pip
 pip install logos-cdi \
-  --index-url https://<github-user>:<token>@pypi.pkg.github.com/logosophy/
+  --index-url https://<usuario>:<api-token>@pypi.fury.io/logosophy/
 
 # uv — no pyproject.toml do projeto consumidor:
 # [tool.uv.sources]
-# logos-cdi = { index = "github" }
+# logos-cdi = { index = "fury" }
 # [[tool.uv.index]]
-# name = "github"
-# url = "https://pypi.pkg.github.com/logosophy"
+# name = "fury"
+# url = "https://pypi.fury.io/logosophy/"
 # explicit = true
 uv add logos-cdi==0.1.0
 ```
 
-O token precisa ter o scope `read:packages`.
+O `<api-token>` é o token da conta em Settings > Tokens no painel do Gemfury.
 
 Ou do PyPI público, se publicado lá:
 
@@ -39,21 +39,20 @@ Requer Python >= 3.14. Sem dependências externas.
 
 ## Publicação
 
-O publish é feito pelo **GitHub Actions** (`.github/workflows/ci.yml`) ao criar uma tag `v*` (ex: `v0.1.0`). O job `publish` usa o `GITHUB_TOKEN` automático com permissão `packages: write`, sem token no código.
+O publish é feito pelo **GitHub Actions** (`.github/workflows/ci.yml`) ao criar uma tag `v*` (ex: `v0.1.0`). O job `publish` usa o CLI `fury` com o secret `FURY_TOKEN` (API token do Gemfury), sem token no código.
 
 ```bash
 git tag v0.1.0
-git push origin v0.1.0   # dispara o publish para https://pypi.pkg.github.com/logosophy/
+git push origin v0.1.0   # dispara o publish para https://push.fury.io/logosophy/
 ```
 
-Publish manual local (requer token com scope `write:packages`):
+Publish manual local (requer API token do Gemfury em `FURY_TOKEN`):
 
 ```bash
 uv build --wheel
-uv publish \
-  --index github \
-  --username <github-user> --password <token> \
-  dist/*
+fury push dist/*
+# ou com uv:
+uv publish --index fury --username <usuario> --password <api-token> dist/*
 ```
 
 ## Exemplo rápido
