@@ -39,9 +39,12 @@ jobs:
         run: uv build --wheel --out-dir dist
       - name: List artifacts
         run: ls -la dist/
+      - name: Install fury CLI
+        run: |
+          curl -sL https://github.com/gemfury/cli/releases/download/v1.0.0/fury-cli_1.0.0_Linux_x86_64.tar.gz -o /tmp/fury.tar.gz
+          tar -xzf /tmp/fury.tar.gz -C /tmp fury
+          install -m 755 /tmp/fury /usr/local/bin/fury
       - name: Publish to Gemfury
         env:
           FURY_TOKEN: ${{ secrets.FURY_TOKEN }}
-        run: |
-          uv tool install gemfury
-          fury push --yes --no-input dist/*
+        run: fury push --yes --no-input dist/*
