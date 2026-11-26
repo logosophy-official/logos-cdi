@@ -20,10 +20,15 @@ src/logos_cdi/
 ├── application.py   # Application + AbstractModule (ponto de entrada, encadeia módulos)
 ├── resources.py     # Parameter (valor literal, resolve aninhados), Service (instancia classe/factory)
 ├── references.py    # Class, Reference, CurrentContext, Self, Method, Decorated, Group
+├── skills.py        # SkillsModule: expõe skills empacotadas como recursos `skill.<slug>`
 ├── util.py          # safe_reference(): decorator ciclo-seguro para geradores
-└── error.py         # CDIException, ResourceNotFoundException
+├── error.py         # CDIException, ResourceNotFoundException
+└── skills/          # SKILL.md empacotados no wheel (dados sob o module root; uv_build não tem wheel-include)
+    └── <slug>/SKILL.md
 tests/               # um test_<modulo>.py por módulo + conftest.py com fixtures
 ```
+
+- Skills do Vibe moram em `src/logos_cdi/skills/<slug>/SKILL.md` e são descobertas via `skill_paths` em `.vibe/config.toml`; ficam dentro do wheel e são lidas por `SkillsModule` via `importlib.resources.files('logos_cdi') / 'skills'`. Ao adicionar skill nova, crie o diretório `src/logos_cdi/skills/<slug>/`.
 
 ## Convenções de código
 
