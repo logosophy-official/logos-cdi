@@ -196,7 +196,7 @@ tests/                # 103 testes unitários e de integração
 
 ## Skills empacotadas no wheel
 
-As skills do projeto ficam em `src/logos_cdi/skills/<slug>/SKILL.md` — dentro do pacote, portanto **incluídas no wheel** como dados do módulo (o Vibe as descobre no projeto via `skill_paths` em `.vibe/config.toml`). Um consumidor do pacote lê os SKILL.md via `importlib.resources`:
+As skills do projeto ficam em `src/logos_cdi/skills/<slug>/SKILL.md` — dentro do pacote, portanto **incluídas no wheel** como dados do módulo (no desenvolvimento, `.agents/skills/` symlink aponta para o src; consumidores usam `logos collect:skills` para `.agents/skills/`, padrão aberto agentskills.io). Um consumidor do pacote lê os SKILL.md via `importlib.resources`:
 
 ```python
 from importlib.resources import files

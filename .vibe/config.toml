@@ -1,1 +1,1 @@
-skill_paths = ["src/logos_cdi/skills"]
+# Skills descobertas automaticamente em .agents/skills/ (padrao aberto agentskills.io)

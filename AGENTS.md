@@ -27,7 +27,7 @@ src/logos_cdi/
 tests/               # um test_<modulo>.py por módulo + conftest.py com fixtures
 ```
 
-- Skills do Vibe moram em `src/logos_cdi/skills/<slug>/SKILL.md` (dentro do pacote → entram no wheel) e são descobertas via `skill_paths` em `.vibe/config.toml`. Consumidores leem com `importlib.resources.files('logos_cdi') / 'skills'` — não há SkillsModule na biblioteca. Ao adicionar skill nova, crie `src/logos_cdi/skills/<slug>/SKILL.md`.
+- Skills do Vibe moram em `src/logos_cdi/skills/<slug>/SKILL.md` (dentro do pacote → entram no wheel) e são descobertas no projeto de desenvolvimento via `.agents/skills/` (symlink para o src, padrão aberto agentskills.io) e, em consumidores, via `logos collect:skills` para `.agents/skills/`. Consumidores leem com `importlib.resources.files('logos_cdi') / 'skills'` — não há SkillsModule na biblioteca. Ao adicionar skill nova, crie `src/logos_cdi/skills/<slug>/SKILL.md`.
 
 ## Convenções de código
 
