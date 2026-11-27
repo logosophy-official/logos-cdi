@@ -174,7 +174,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 uv run pytest -v
 ```
 
-108 testes cobrindo todos os módulos: container, context, application, resources, references (incl. `Method`), skills, util (`safe_reference`), errors e integração.
+103 testes cobrindo todos os módulos: container, context, application, resources, references (incl. `Method`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -187,23 +187,21 @@ src/logos_cdi/
 ├── application.py    # Application + AbstractModule: ponto de entrada e módulos
 ├── resources.py      # Parameter, Service (com safe_reference)
 ├── references.py     # Class, Reference, CurrentContext, Self, Method, Decorated, Group
-├── skills.py         # SkillsModule: expõe as skills empacotadas como recursos `skill.<slug>`
 ├── util.py           # safe_reference: decorator ciclo-seguro para geradores
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 108 testes unitários e de integração
+tests/                # 103 testes unitários e de integração
 ```
 
-## Skills como resources
+## Skills empacotadas no wheel
 
-As skills do projeto ficam em `src/logos_cdi/skills/<slug>/SKILL.md` — dentro do pacote, portanto **incluídas no wheel** (o Vibe as descobre via `skill_paths` em `.vibe/config.toml`). O `SkillsModule` as registra como recursos CDI, lendo via `importlib.resources` (funciona instalado ou em dev):
+As skills do projeto ficam em `src/logos_cdi/skills/<slug>/SKILL.md` — dentro do pacote, portanto **incluídas no wheel** como dados do módulo (o Vibe as descobre no projeto via `skill_paths` em `.vibe/config.toml`). Um consumidor do pacote lê os SKILL.md via `importlib.resources`:
 
 ```python
-from logos_cdi.application import Application
-from logos_cdi.skills import SkillsModule
+from importlib.resources import files
 
-app = Application(modules=[SkillsModule()])
-app.get('skill.logos-cdi-references')  # conteúdo do SKILL.md
-app.get('skill.group')                 # {'<slug>': conteúdo, ..., 'group': <auto-ref>}
+skills_root = files('logos_cdi') / 'skills'
+for skill_dir in skills_root.iterdir():
+    content = (skill_dir / 'SKILL.md').read_text(encoding='utf-8')
 ```
