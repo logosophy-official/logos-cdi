@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from logos_cdi.abstract import AbstractContext
@@ -82,3 +84,22 @@ class TestApplicationNested:
     def test_children(self, app):
         child = app.nested(Container({}))
         assert child in list(app.children())
+
+
+class TestDirname:
+
+    def test_module_dirname_is_module_directory(self):
+        module = EmptyModule()
+        assert module.dirname == Path(__file__).parent
+
+    def test_inline_module_dirname_is_test_file_directory(self):
+        class InlineModule(AbstractModule):
+            def define_context(self, context):
+                return context
+
+        module = InlineModule()
+        assert module.dirname == Path(__file__).parent
+
+    def test_application_dirname_is_caller_file(self):
+        app = Application(modules=[])
+        assert app.dirname == Path(__file__)

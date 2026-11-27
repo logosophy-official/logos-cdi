@@ -1,3 +1,7 @@
+from importlib import import_module
+from inspect import currentframe, getframeinfo
+from pathlib import Path
+from os.path import dirname
 from abc import ABC, abstractmethod
 from typing import Iterable, Optional, Mapping, Any
 from logos_cdi.abstract import AbstractContext, AbstractResource, AbstractContainer
@@ -8,6 +12,9 @@ from logos_cdi.resources import Parameter
 
 class AbstractModule(ABC):
 
+    def __init__(self):
+        self.dirname = Path(dirname(import_module(self.__class__.__module__).__file__))
+
     @abstractmethod
     def define_context(self, context: AbstractContext) -> AbstractContext: ...
 
@@ -17,13 +24,14 @@ class Application(AbstractModule, AbstractContext):
 
     def __init__(self, modules: Iterable[AbstractModule]) -> None:
         super().__init__()
-        self._modules = modules
+        self.dirname = Path(getframeinfo(currentframe().f_back).filename)
+        self.modules = modules
         self._context = self.define_context(Context(Container({
             'application': Parameter(self)
         })))
 
     def define_context(self, context: AbstractContext) -> AbstractContext:
-        for module in self._modules:
+        for module in self.modules:
             context = module.define_context(context)
         return context
 
