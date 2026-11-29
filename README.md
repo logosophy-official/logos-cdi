@@ -22,7 +22,7 @@ pip install logos-cdi \
 # name = "fury"
 # url = "https://pypi.fury.io/logosophy/"
 # explicit = true
-uv add logos-cdi==0.3.0
+uv add logos-cdi==0.4.0
 ```
 
 O `<api-token>` é o token da conta em Settings > Tokens no painel do Gemfury.
@@ -114,7 +114,8 @@ Application  (raiz, sem parent)
                     ├── CurrentContext → retorna o próprio contexto
                     ├── Self           → resolve o recurso atual no contexto
                     ├── Method         → retorna um método/atributo de outro recurso
-                    ├── Decorated      → delega para outro contexto
+                    ├── Call           → chama um método de outro recurso com parâmetros resolvidos
+                    ├── Decorated      → delega para outro contexto (None se o nome não existir lá)
                     └── Group          → agrupa recursos por regex (com auto referência)
 ```
 
@@ -152,7 +153,8 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 | `CurrentContext()` | Retorna o próprio contexto. |
 | `Self()` | Resolve o recurso atual (`context.get(name)`). |
 | `Method('recurso', 'atributo')` | Resolve outro recurso e retorna um método/atributo dele via `getattr`. |
-| `Decorated(ctx)` | Delega a resolução para outro contexto. |
+| `Call('recurso', 'metodo', params)` | Chama o método de outro recurso com kwargs resolvidos via `Parameter` (suporta referências aninhadas). |
+| `Decorated(ctx)` | Delega a resolução para outro contexto; retorna `None` se o nome não existir lá. |
 | `Group(pattern, lazy=False)` | Agrupa recursos que casam com o regex. `lazy=True` retorna `Reference`s não resolvidas; `lazy=False` resolve os valores e suporta auto referência circular. |
 
 ### Utilidades
@@ -174,7 +176,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 uv run pytest -v
 ```
 
-103 testes cobrindo todos os módulos: container, context, application, resources, references (incl. `Method`), util (`safe_reference`), errors e integração.
+111 testes cobrindo todos os módulos: container, context, application, resources, references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -186,12 +188,12 @@ src/logos_cdi/
 ├── context.py        # Context: hierarquia parent/children com lookup recursivo
 ├── application.py    # Application + AbstractModule: ponto de entrada e módulos
 ├── resources.py      # Parameter, Service (com safe_reference)
-├── references.py     # Class, Reference, CurrentContext, Self, Method, Decorated, Group
+├── references.py     # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Group
 ├── util.py           # safe_reference: decorator ciclo-seguro para geradores
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 103 testes unitários e de integração
+tests/                # 111 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

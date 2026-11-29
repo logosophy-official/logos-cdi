@@ -1,4 +1,4 @@
-from typing import Any, Mapping
+from typing import Any, Mapping, Optional
 from logos_cdi.abstract import AbstractReference, AbstractContext
 from importlib import import_module
 from contextvars import ContextVar, copy_context
@@ -39,7 +39,7 @@ class Decorated(AbstractReference):
         self.decorated_context = decorated_context
 
     def get(self, context: AbstractContext, name: str) -> Any:
-        return self.decorated_context.get(name, context)
+        return self.decorated_context.get(name, context) if self.decorated_context.has(name, context) else None
 
 
 class Self(AbstractReference):
@@ -57,6 +57,18 @@ class Method(AbstractReference):
 
     def get(self, context: AbstractContext, name: str) -> Any:
         return getattr(context.get(self.resource_name), self.method_name)
+
+
+class Call(Method):
+
+    def __init__(self, resource_name: str, method_name: str, parameters: Optional[Mapping[str, Any]]):
+        super().__init__(resource_name, method_name)
+        self.parameters = parameters
+    
+    def get(self, context, name):
+        method = super().get(context, name)
+        from logos_cdi.resources import Parameter
+        return method(**Parameter(self.parameters).resolve(context, name))
 
 
 class Group(AbstractReference):

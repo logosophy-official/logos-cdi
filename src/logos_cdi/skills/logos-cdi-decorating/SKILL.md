@@ -32,6 +32,14 @@ decorated.get('name')      # 'logos'  (overrides local)
 
 Uso típico: embrulhar um contexto existente para adicionar recursos sem modificá-lo.
 
+- Se o nome **não existir** no contexto decorado (`decorated_context.has(name, context)` falso), `Decorated` retorna `None` em vez de levantar `ResourceNotFoundException`:
+
+```python
+base = Context(Container({}))  # vazio
+ctx = Context(Container({'missing': Decorated(base)}))
+ctx.get('missing')  # None
+```
+
 ## Shadowing por módulos
 
 Na `Application`, módulos são aplicados em sequência e **os últimos têm prioridade**:

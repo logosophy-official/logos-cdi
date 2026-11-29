@@ -1,6 +1,6 @@
 ---
 name: logos-cdi-references
-description: Load when wiring dependencies between resources in logos-cdi — Reference (by name), Self, CurrentContext, Class (dotted import), Method (getattr on another resource) and Group (regex-based grouping of resources).
+description: Load when wiring dependencies between resources in logos-cdi — Reference (by name), Self, CurrentContext, Class (dotted import), Method (getattr on another resource), Call (invoke a method with resolved parameters) and Group (regex-based grouping of resources).
 ---
 
 # logos-cdi: References
@@ -10,7 +10,7 @@ Referências (`AbstractReference`) implementam `get(context, name)`; `resolve` d
 ```python
 from logos_cdi.container import Container
 from logos_cdi.context import Context
-from logos_cdi.references import Class, Reference, CurrentContext, Self, Method, Group
+from logos_cdi.references import Class, Reference, CurrentContext, Self, Method, Call, Group
 from logos_cdi.resources import Parameter, Service
 ```
 
@@ -46,6 +46,19 @@ Container({
 
 ```python
 'upper': Method('parameter.foo', 'upper')  # getattr(app.get('parameter.foo'), 'upper')
+```
+
+## Call — chama um método de outro recurso com parâmetros
+
+`Call` estende `Method`: em vez de retornar o método, **chama-o** com kwargs. Os parâmetros são resolvidos via `Parameter`, portanto suportam referências aninhadas:
+
+```python
+Container({
+    'greeter': Parameter(Greeter()),
+    'parameter.name': Parameter('world'),
+    'greeting': Call('greeter', 'greet', {'name': Reference('parameter.name')}),
+})
+app.get('greeting')  # 'hello world!'  — method(**Parameter(params).resolve(context, name))
 ```
 
 ## Group — agrupa recursos por regex (com grupo nomeado `name`)

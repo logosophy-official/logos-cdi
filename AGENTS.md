@@ -19,7 +19,7 @@ src/logos_cdi/
 ├── context.py       # Context: hierarquia parent/children, lookup sobe na árvore
 ├── application.py   # Application + AbstractModule (ponto de entrada, encadeia módulos)
 ├── resources.py     # Parameter (valor literal, resolve aninhados), Service (instancia classe/factory)
-├── references.py    # Class, Reference, CurrentContext, Self, Method, Decorated, Group
+├── references.py    # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Group
 ├── util.py          # safe_reference(): decorator ciclo-seguro para geradores
 ├── error.py         # CDIException, ResourceNotFoundException
 └── skills/          # SKILL.md empacotados no wheel (dados sob o module root; uv_build não tem wheel-include)
@@ -45,7 +45,7 @@ tests/               # um test_<modulo>.py por módulo + conftest.py com fixture
 
 - pytest com classes `TestX` e métodos `test_*`; um arquivo `tests/test_<modulo>.py` por módulo.
 - Fixtures compartilhadas em `tests/conftest.py` (`app`, `empty_context`, `context_with_param`).
-- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 103 testes).
+- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 111 testes).
 
 ## CI e publish (GitHub Actions)
 

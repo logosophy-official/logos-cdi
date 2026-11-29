@@ -5,7 +5,7 @@ from logos_cdi.container import Container
 from logos_cdi.context import Context
 from logos_cdi.error import ResourceNotFoundException
 from logos_cdi.references import (
-    Class, Reference, CurrentContext, Decorated, Self, Method, Group,
+    Class, Reference, CurrentContext, Decorated, Self, Method, Call, Group,
 )
 from logos_cdi.resources import Parameter
 
@@ -75,6 +75,9 @@ class Greeter:
     def bye(self):
         return 'bye!'
 
+    def greet(self, name):
+        return f'hello {name}!'
+
     @property
     def name(self):
         return 'greeter'
@@ -130,6 +133,44 @@ class TestMethod:
         assert context.get('hi')() == 'hello!'
 
 
+class TestCall:
+
+    def test_calls_method_with_literal_parameters(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+        }))
+        ref = Call('greeter', 'greet', {'name': 'logos'})
+        assert ref.get(context, 'test') == 'hello logos!'
+
+    def test_calls_method_without_parameters(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+        }))
+        ref = Call('greeter', 'hello', {})
+        assert ref.get(context, 'test') == 'hello!'
+
+    def test_resolves_reference_parameters(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+            'parameter.name': Parameter('world'),
+        }))
+        ref = Call('greeter', 'greet', {'name': Reference('parameter.name')})
+        assert ref.get(context, 'test') == 'hello world!'
+
+    def test_via_container(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+            'greeting': Call('greeter', 'greet', {'name': 'container'}),
+        }))
+        assert context.get('greeting') == 'hello container!'
+
+    def test_missing_resource_raises(self):
+        context = Context(Container({}))
+        ref = Call('nonexistent', 'greet', {})
+        with pytest.raises(ResourceNotFoundException):
+            ref.get(context, 'test')
+
+
 class TestDecorated:
 
     def test_delegates_to_decorated_context(self):
@@ -147,11 +188,10 @@ class TestDecorated:
         }))
         assert outer2.get('shared') == 'inner_val'
 
-    def test_decorated_missing_in_decorated_raises(self):
+    def test_decorated_missing_in_decorated_returns_none(self):
         inner = Context(Container({}))
         context = Context(Container({'x': Decorated(inner)}))
-        with pytest.raises(ResourceNotFoundException):
-            context.get('x')
+        assert context.get('x') is None
 
 
 class TestGroup:
