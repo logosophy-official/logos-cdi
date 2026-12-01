@@ -80,7 +80,11 @@ app = Application(modules=[SampleModule()])
 print(app.get('parameter.foo'))    # 'foo'
 print(app.get('parameter.bar'))    # 'foo' (resolvido via referência)
 print(app.get('parameter.group'))  # {'foo': 'foo', 'bar': 'foo', 'group': {...}}
+print(app.get('application'))      # a própria Application
+print(app.get('context'))          # o contexto atual (CurrentContext)
 ```
+
+A `Application` registra por padrão os recursos `application` (ela mesma) e `context` (`CurrentContext()`, o próprio contexto).
 
 O `parameter.group` inclui **auto referência circular**: `group['group'] is group`.
 
@@ -176,7 +180,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 uv run pytest -v
 ```
 
-111 testes cobrindo todos os módulos: container, context, application, resources, references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+113 testes cobrindo todos os módulos: container, context, application, resources, references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 

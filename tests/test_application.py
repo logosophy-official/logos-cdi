@@ -24,6 +24,16 @@ class TestApplicationInit:
         assert app.has('application') is True
         assert app.get('application') is app
 
+    def test_context_resource_returns_current_context(self, app):
+        assert app.has('context') is True
+        context = app.get('context')
+        assert isinstance(context, AbstractContext)
+        assert context.get('application') is app
+
+    def test_context_resource_resolves_given_context(self, app):
+        child = app.nested(Container({}))
+        assert child.get('context', child) is child
+
     def test_parent_is_none(self, app):
         assert app.parent() is None
 

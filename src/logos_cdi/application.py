@@ -8,6 +8,7 @@ from logos_cdi.abstract import AbstractContext, AbstractResource, AbstractContai
 from logos_cdi.container import Container
 from logos_cdi.context import Context
 from logos_cdi.resources import Parameter
+from logos_cdi.references import CurrentContext
 
 
 class AbstractModule(ABC):
@@ -27,7 +28,8 @@ class Application(AbstractModule, AbstractContext):
         self.dirname = Path(getframeinfo(currentframe().f_back).filename)
         self.modules = modules
         self._context = self.define_context(Context(Container({
-            'application': Parameter(self)
+            'application': Parameter(self),
+            'context': CurrentContext()
         })))
 
     def define_context(self, context: AbstractContext) -> AbstractContext:
