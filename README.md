@@ -104,6 +104,17 @@ class Node:
 
 O `Service` usa um generator interno com `safe_reference()`: ele cria a instância com `object.__new__`, a expõe via `yield` antes de chamar `__init__`, e só então injeta os parâmetros. Isso permite que `Self()` (ou referências circulares entre serviços) recebam a instância parcial durante a resolução.
 
+### Singleton
+
+```python
+from logos_cdi.resources import Singleton
+
+# 'db': Singleton('meu_modulo.Database', {'dsn': Reference('db.dsn')})
+# app.get('db') is app.get('db')  →  True (mesma instância sempre)
+```
+
+O `Singleton` estende `Service` com cache: a primeira resolução cria a instância e as chamadas seguintes retornam o mesmo objeto. É thread-safe (double-checked locking com `threading.Lock`) e suporta recursividade — durante a criação, a instância parcial fica disponível para quebrar ciclos (`Self()` ou referências circulares entre singletons).
+
 ## Conceitos
 
 ```
@@ -112,6 +123,7 @@ Application  (raiz, sem parent)
         └── Container  (mapeia nome → Resource)
               ├── Parameter   → valor literal, resolve referências aninhadas
               ├── Service     → instancia classe/factory com parâmetros injetados (ciclo seguro)
+              ├── Singleton   → como Service, mas cacheia a instância (thread-safe, ciclo seguro)
               └── Reference   → ponteiro para outro recurso:
                     ├── Class          → importa classe por path (ex: 'meu_modulo.MinhaClasse')
                     ├── Reference      → resolve outro recurso pelo nome
@@ -147,6 +159,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 |---|---|
 | `Parameter(value)` | Valor literal. Resolve recursivamente `AbstractReference` e `AbstractResource` aninhados em dicts/listas. |
 | `Service(class_or_factory, parameters)` | Instancia uma classe (por path string ou `Reference`) com kwargs injetados. Se `class_or_factory` não for uma classe, é tratada como factory e recebe uma callable lazy para os parâmetros. Usa `safe_reference()` para suportar ciclos. |
+| `Singleton(class_or_factory, parameters)` | Como `Service`, mas cacheia a instância: `resolve()` retorna sempre o mesmo objeto. Thread-safe (double-checked locking) e ciclo-seguro — a instância parcial é exposta durante a resolução, suportando `Self()` e ciclos entre singletons. |
 
 ### References
 
@@ -180,7 +193,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 uv run pytest -v
 ```
 
-113 testes cobrindo todos os módulos: container, context, application, resources, references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+119 testes cobrindo todos os módulos: container, context, application, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -191,13 +204,13 @@ src/logos_cdi/
 ├── container.py      # Container: armazena recursos por nome e resolve
 ├── context.py        # Context: hierarquia parent/children com lookup recursivo
 ├── application.py    # Application + AbstractModule: ponto de entrada e módulos
-├── resources.py      # Parameter, Service (com safe_reference)
+├── resources.py      # Parameter, Service, Singleton (com safe_reference)
 ├── references.py     # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Group
 ├── util.py           # safe_reference: decorator ciclo-seguro para geradores
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 111 testes unitários e de integração
+tests/                # 119 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

@@ -1,4 +1,5 @@
 from typing import Any, Mapping, Union
+from threading import Lock
 from logos_cdi.abstract import AbstractResource, AbstractContext, AbstractReference
 from logos_cdi.util import safe_reference
 
@@ -41,5 +42,21 @@ class Service(AbstractResource):
             instance.__init__(**parameters)
         else:
             yield from factory(lambda: Parameter(self._parameters).resolve(context, name))
+
+
+class Singleton(Service):
+
+    def __init__(self, class_or_factory, parameters):
+        super().__init__(class_or_factory, parameters)
+        self.instance = None
+        self.lock = Lock()
+
+    def resolve(self, context, name='anonymous'):
+        if self.instance is None:
+            with self.lock:
+                if self.instance is None:
+                    for instance in Service.resolve.__wrapped__(self, context, name):
+                        self.instance = instance
+        return self.instance
 
 

@@ -4,7 +4,7 @@ from logos_cdi.abstract import AbstractReference
 from logos_cdi.container import Container
 from logos_cdi.context import Context
 from logos_cdi.references import Reference, Self
-from logos_cdi.resources import Parameter, Service
+from logos_cdi.resources import Parameter, Service, Singleton
 
 
 class TestParameter:
@@ -215,3 +215,61 @@ class TestServiceMutualReference:
         assert isinstance(a.b, ServiceB)
         # b.a deve ser a instância de a (ciclo quebrado pelo safe_reference)
         assert a.b.a is a
+
+
+class TestSingleton:
+
+    def test_returns_same_instance_on_multiple_resolves(self):
+        context = Context(Container({
+            's': Singleton('tests.test_resources.SampleService', {'name': Parameter('x')}),
+        }))
+        assert context.get('s') is context.get('s')
+
+    def test_instance_has_resolved_parameters(self):
+        context = Context(Container({
+            's': Singleton('tests.test_resources.SampleService', {'name': Parameter('cached'), 'count': Parameter(7)}),
+        }))
+        s = context.get('s')
+        assert s.name == 'cached'
+        assert s.count == 7
+
+    def test_resolves_references_in_parameters(self):
+        context = Context(Container({
+            'base': Parameter('from-ref'),
+            's': Singleton('tests.test_resources.SampleService', {'name': Reference('base')}),
+        }))
+        assert context.get('s').name == 'from-ref'
+
+    def test_self_reference_circular(self):
+        context = Context(Container({
+            's': Singleton('tests.test_resources.SelfRefService', {'ref': Self()}),
+        }))
+        s = context.get('s')
+        assert s.ref is s
+
+    def test_mutual_reference_between_singletons(self):
+        """Singleton A depende de B e B depende de A — ciclo entre singletons."""
+        context = Context(Container({
+            'a': Singleton('tests.test_resources.ServiceA', {'b': Reference('b')}),
+            'b': Singleton('tests.test_resources.ServiceB', {'a': Reference('a')}),
+        }))
+        a = context.get('a')
+        assert isinstance(a, ServiceA)
+        assert isinstance(a.b, ServiceB)
+        assert a.b.a is a
+        # cache: segunda chamada retorna as mesmas instâncias
+        assert context.get('a') is a
+        assert context.get('b') is a.b
+
+    def test_thread_safety(self):
+        import threading
+        context = Context(Container({
+            's': Singleton('tests.test_resources.SampleService', {'name': Parameter('t')}),
+        }))
+        results = []
+        def worker():
+            results.append(context.get('s'))
+        threads = [threading.Thread(target=worker) for _ in range(20)]
+        for t in threads: t.start()
+        for t in threads: t.join()
+        assert all(r is results[0] for r in results)
