@@ -95,3 +95,21 @@ app.get('parameter.group')
 - `Group` percorre os recursos do contexto **e dos parents**.
 - `lazy=True` retorna o dict de `Reference`s sem resolver; `lazy=False` (padrão) resolve os valores e suporta auto referência circular (`group['group'] is group`).
 - Cache por contexto via `WeakKeyDictionary`; a resolução usa `ContextVar` + `copy_context()`.
+
+## Padrões com alvo por referência (Method/Call)
+
+Como o primeiro argumento de `Method`/`Call` aceita qualquer `AbstractReference`, dá para:
+
+```python
+# decorar via outro contexto, com nome explícito
+'greeting': Call(Decorated(inner, 'greeter'), 'greet', {'name': 'logos'})
+
+# chamar método direto numa classe importada (sem registrar recurso intermediário)
+'wrapped': Call(Class('meu_modulo.Decorator'), 'wrap', {'target': Reference('greeter.base')})
+
+# alvo dinâmico: método do próprio contexto de execução
+'lookup': Method(CurrentContext(), 'get')
+```
+
+- Os parâmetros do `Call` também resolvem referências aninhadas — dá para injetar `Reference`, `Decorated` etc. dentro dos próprios kwargs.
+- `Decorated` sem `resource_name` usa o mesmo nome do recurso que invoca; com `resource_name` explícito, o alvo fica visível no código.
