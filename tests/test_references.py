@@ -132,6 +132,20 @@ class TestMethod:
         }))
         assert context.get('hi')() == 'hello!'
 
+    def test_accepts_reference_as_target(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+            'hi': Method(Reference('greeter'), 'hello'),
+        }))
+        assert context.get('hi')() == 'hello!'
+
+    def test_accepts_decorated_as_target(self):
+        inner = Context(Container({'greeter': Parameter(Greeter())}))
+        context = Context(Container({
+            'greeter': Method(Decorated(inner), 'hello'),
+        }))
+        assert context.get('greeter')() == 'hello!'
+
 
 class TestCall:
 
@@ -169,6 +183,20 @@ class TestCall:
         ref = Call('nonexistent', 'greet', {})
         with pytest.raises(ResourceNotFoundException):
             ref.get(context, 'test')
+
+    def test_accepts_reference_as_target(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+            'greeting': Call(Reference('greeter'), 'greet', {'name': 'logos'}),
+        }))
+        assert context.get('greeting') == 'hello logos!'
+
+    def test_decorates_resource_via_decorated_context(self):
+        inner = Context(Container({'greeter': Parameter(Greeter())}))
+        context = Context(Container({
+            'greeter': Call(Decorated(inner), 'greet', {'name': 'logos'}),
+        }))
+        assert context.get('greeter') == 'hello logos!'
 
 
 class TestDecorated:

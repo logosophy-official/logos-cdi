@@ -1,4 +1,4 @@
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Union
 from logos_cdi.abstract import AbstractReference, AbstractContext
 from importlib import import_module
 from contextvars import ContextVar, copy_context
@@ -50,18 +50,19 @@ class Self(AbstractReference):
 
 class Method(AbstractReference):
 
-    def __init__(self, resource_name: str, method_name: str):
+    def __init__(self, resource_name: Union[str, AbstractReference], method_name: str):
         super().__init__()
         self.resource_name = resource_name
         self.method_name = method_name
 
     def get(self, context: AbstractContext, name: str) -> Any:
-        return getattr(context.get(self.resource_name), self.method_name)
+        target = self.resource_name.get(context, name) if isinstance(self.resource_name, AbstractReference) else context.get(self.resource_name)
+        return getattr(target, self.method_name)
 
 
 class Call(Method):
 
-    def __init__(self, resource_name: str, method_name: str, parameters: Optional[Mapping[str, Any]]):
+    def __init__(self, resource_name: Union[str, AbstractReference], method_name: str, parameters: Optional[Mapping[str, Any]]):
         super().__init__(resource_name, method_name)
         self.parameters = parameters
     

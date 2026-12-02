@@ -48,6 +48,15 @@ Container({
 'upper': Method('parameter.foo', 'upper')  # getattr(app.get('parameter.foo'), 'upper')
 ```
 
+O primeiro argumento também aceita uma **referência** (`Reference`, `Decorated`, etc.) no lugar do nome — útil para decorar: com `Decorated(inner)`, o mesmo nome é procurado no contexto decorado:
+
+```python
+inner = Context(Container({'greeter': Parameter(Greeter())}))
+Container({
+    'greeter': Method(Decorated(inner), 'greet'),  # método do 'greeter' de inner
+})
+```
+
 ## Call — chama um método de outro recurso com parâmetros
 
 `Call` estende `Method`: em vez de retornar o método, **chama-o** com kwargs. Os parâmetros são resolvidos via `Parameter`, portanto suportam referências aninhadas:
@@ -60,6 +69,8 @@ Container({
 })
 app.get('greeting')  # 'hello world!'  — method(**Parameter(params).resolve(context, name))
 ```
+
+Como `Method`, o alvo do `Call` pode ser uma referência — `Call(Decorated(inner), 'greet', {...})` chama o método do recurso com o mesmo nome no contexto decorado, permitindo que um recurso se "decore" via outro contexto.
 
 ## Group — agrupa recursos por regex (com grupo nomeado `name`)
 
