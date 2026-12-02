@@ -34,12 +34,14 @@ class CurrentContext(AbstractReference):
 
 class Decorated(AbstractReference):
 
-    def __init__(self, decorated_context: AbstractContext):
+    def __init__(self, decorated_context: AbstractContext, resource_name: Optional[str] = None):
         super().__init__()
         self.decorated_context = decorated_context
+        self.resource_name = resource_name
 
     def get(self, context: AbstractContext, name: str) -> Any:
-        return self.decorated_context.get(name, context) if self.decorated_context.has(name, context) else None
+        target = self.resource_name or name
+        return self.decorated_context.get(target, context) if self.decorated_context.has(target, context) else None
 
 
 class Self(AbstractReference):

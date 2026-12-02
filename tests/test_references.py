@@ -198,6 +198,13 @@ class TestCall:
         }))
         assert context.get('greeter') == 'hello logos!'
 
+    def test_decorates_resource_via_decorated_context_with_explicit_name(self):
+        inner = Context(Container({'greeter': Parameter(Greeter())}))
+        context = Context(Container({
+            'greeting': Call(Decorated(inner, 'greeter'), 'greet', {'name': 'logos'}),
+        }))
+        assert context.get('greeting') == 'hello logos!'
+
 
 class TestDecorated:
 
@@ -220,6 +227,16 @@ class TestDecorated:
         inner = Context(Container({}))
         context = Context(Container({'x': Decorated(inner)}))
         assert context.get('x') is None
+
+    def test_explicit_resource_name(self):
+        inner = Context(Container({'shared': Parameter('inner_val')}))
+        context = Context(Container({'ref': Decorated(inner, 'shared')}))
+        assert context.get('ref') == 'inner_val'
+
+    def test_explicit_resource_name_missing_returns_none(self):
+        inner = Context(Container({}))
+        context = Context(Container({'ref': Decorated(inner, 'missing')}))
+        assert context.get('ref') is None
 
 
 class TestGroup:

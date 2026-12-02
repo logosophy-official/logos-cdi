@@ -70,7 +70,14 @@ Container({
 app.get('greeting')  # 'hello world!'  — method(**Parameter(params).resolve(context, name))
 ```
 
-Como `Method`, o alvo do `Call` pode ser uma referência — `Call(Decorated(inner), 'greet', {...})` chama o método do recurso com o mesmo nome no contexto decorado, permitindo que um recurso se "decore" via outro contexto.
+Como `Method`, o alvo do `Call` pode ser uma referência. Com `Decorated(inner, 'greeter')` (nome explícito), fica claro de qual recurso do contexto decorado vem o método:
+
+```python
+Container({
+    'greeting': Call(Decorated(inner, 'greeter'), 'greet', {'name': 'logos'}),
+})
+# chama inner.get('greeter').greet(name='logos')
+```
 
 ## Group — agrupa recursos por regex (com grupo nomeado `name`)
 
