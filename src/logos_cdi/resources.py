@@ -55,7 +55,8 @@ class Singleton(Service):
         if self.instance is None:
             with self.lock:
                 if self.instance is None:
-                    for instance in Service.resolve.__wrapped__(self, context, name):
+                    application = context.get('application') if context.has('application') else context
+                    for instance in Service.resolve.__wrapped__(self, application, name):
                         self.instance = instance
         return self.instance
 

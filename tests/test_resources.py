@@ -217,6 +217,13 @@ class TestServiceMutualReference:
         assert a.b.a is a
 
 
+class ContextHolder:
+    """Guarda o contexto recebido na injeção."""
+
+    def __init__(self, ctx):
+        self.ctx = ctx
+
+
 class TestSingleton:
 
     def test_returns_same_instance_on_multiple_resolves(self):
@@ -273,3 +280,53 @@ class TestSingleton:
         for t in threads: t.start()
         for t in threads: t.join()
         assert all(r is results[0] for r in results)
+
+    def test_singleton_resolves_with_application_context(self):
+        """Singleton resolve classe e parâmetros com a Application, não com o contexto corrente."""
+        from logos_cdi.application import Application, AbstractModule
+        from logos_cdi.abstract import AbstractContext
+        from logos_cdi.references import CurrentContext
+
+        class Mod(AbstractModule):
+            def define_context(self, context: AbstractContext) -> AbstractContext:
+                return context.nested(Container({
+                    's': Singleton('tests.test_resources.ContextHolder', {'ctx': CurrentContext()}),
+                }))
+
+        app = Application(modules=[Mod()])
+        child = app.nested(Container({'local': Parameter('child-only')}))
+        s = child.get('s')
+        assert isinstance(s, ContextHolder)
+        assert s.ctx is app  # Application como contexto, não o child
+
+    def test_singleton_ignores_child_shadowing(self):
+        """Parâmetros do Singleton resolvem no nível da Application, ignorando shadowing do filho."""
+        from logos_cdi.application import Application, AbstractModule
+        from logos_cdi.abstract import AbstractContext
+
+        class Mod(AbstractModule):
+            def define_context(self, context: AbstractContext) -> AbstractContext:
+                return context.nested(Container({
+                    'base': Parameter('app-value'),
+                    's': Singleton('tests.test_resources.SampleService', {'name': Reference('base')}),
+                }))
+
+        app = Application(modules=[Mod()])
+        child = app.nested(Container({'base': Parameter('child-value')}))
+        assert child.get('s').name == 'app-value'
+
+    def test_singleton_shared_between_child_contexts(self):
+        """O mesmo singleton resolvido de filhos diferentes é a mesma instância."""
+        from logos_cdi.application import Application, AbstractModule
+        from logos_cdi.abstract import AbstractContext
+
+        class Mod(AbstractModule):
+            def define_context(self, context: AbstractContext) -> AbstractContext:
+                return context.nested(Container({
+                    's': Singleton('tests.test_resources.SampleService', {'name': Parameter('shared')}),
+                }))
+
+        app = Application(modules=[Mod()])
+        child1 = app.nested(Container({'a': Parameter(1)}))
+        child2 = app.nested(Container({'a': Parameter(2)}))
+        assert child1.get('s') is child2.get('s') is app.get('s')

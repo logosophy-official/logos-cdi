@@ -115,6 +115,8 @@ from logos_cdi.resources import Singleton
 
 O `Singleton` estende `Service` com cache: a primeira resolução cria a instância e as chamadas seguintes retornam o mesmo objeto. É thread-safe (double-checked locking com `threading.Lock`) e suporta recursividade — durante a criação, a instância parcial fica disponível para quebrar ciclos (`Self()` ou referências circulares entre singletons).
 
+A resolução da classe e dos parâmetros usa sempre a `Application` como contexto (`context.get('application')`), não o contexto corrente: um singleton sempre enxerga os recursos do nível da aplicação, mesmo quando resolvido a partir de um contexto aninhado (shadowing em filhos é ignorado). Em árvores de contextos sem `Application`, o contexto corrente é usado.
+
 ## Conceitos
 
 ```
@@ -159,7 +161,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 |---|---|
 | `Parameter(value)` | Valor literal. Resolve recursivamente `AbstractReference` e `AbstractResource` aninhados em dicts/listas. |
 | `Service(class_or_factory, parameters)` | Instancia uma classe (por path string ou `Reference`) com kwargs injetados. Se `class_or_factory` não for uma classe, é tratada como factory e recebe uma callable lazy para os parâmetros. Usa `safe_reference()` para suportar ciclos. |
-| `Singleton(class_or_factory, parameters)` | Como `Service`, mas cacheia a instância: `resolve()` retorna sempre o mesmo objeto. Thread-safe (double-checked locking) e ciclo-seguro — a instância parcial é exposta durante a resolução, suportando `Self()` e ciclos entre singletons. |
+| `Singleton(class_or_factory, parameters)` | Como `Service`, mas cacheia a instância: `resolve()` retorna sempre o mesmo objeto. Thread-safe (double-checked locking) e ciclo-seguro — a instância parcial é exposta durante a resolução, suportando `Self()` e ciclos entre singletons. Resolve com a `Application` como contexto, não o corrente. |
 
 ### References
 
@@ -193,7 +195,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 uv run pytest -v
 ```
 
-119 testes cobrindo todos os módulos: container, context, application, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+122 testes cobrindo todos os módulos: container, context, application, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -210,7 +212,7 @@ src/logos_cdi/
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 119 testes unitários e de integração
+tests/                # 122 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel
