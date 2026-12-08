@@ -22,7 +22,7 @@ pip install logos-cdi \
 # name = "fury"
 # url = "https://pypi.fury.io/logosophy/"
 # explicit = true
-uv add logos-cdi==0.4.0
+uv add logos-cdi==0.7.0
 ```
 
 O `<api-token>` é o token da conta em Settings > Tokens no painel do Gemfury.
@@ -60,19 +60,18 @@ uv publish --index fury --username <usuario> --password <api-token> dist/*
 ```python
 from logos_cdi.abstract import AbstractContext
 from logos_cdi.application import Application, AbstractModule
-from logos_cdi.container import Container
+from logos_cdi.builder import ContextBuilder
 from logos_cdi.references import Reference, Group
-from logos_cdi.resources import Parameter
 
 
 class SampleModule(AbstractModule):
 
     def define_context(self, context: AbstractContext) -> AbstractContext:
-        return context.nested(Container({
-            'parameter.foo': Parameter('foo'),
-            'parameter.bar': Reference('parameter.foo'),          # aponta para parameter.foo
-            'parameter.group': Group(r'parameter\.(?P<name>.*)'), # agrupa por regex
-        }))
+        return ContextBuilder(context) \
+            .add_parameter('parameter.foo', 'foo') \
+            .add_reference('parameter.bar', 'parameter.foo') \
+            .add_group('parameter.group', r'parameter\.(?P<name>.*)') \
+            .build()   # dá um nested no context pai com um Container dos recursos
 
 
 app = Application(modules=[SampleModule()])
@@ -151,7 +150,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 
 ### Módulos
 
-`AbstractModule.define_context()` recebe um contexto e retorna um novo (geralmente aninhado). A `Application` encadeia todos os módulos em sequência — módulos posteriores têm prioridade (shadowing).
+`AbstractModule.define_context()` recebe um contexto e retorna um novo (geralmente aninhado, tipicamente via `ContextBuilder(context)...build()`). A `Application` encadeia todos os módulos em sequência — módulos posteriores têm prioridade (shadowing).
 
 ## Referência dos componentes
 
@@ -182,6 +181,24 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 |---|---|
 | `safe_reference()` | Decorator para métodos geradores. Usa `WeakKeyDictionary` + `ContextVar` para que chamadas recursivas durante a resolução recebam o valor parcial (último `yield`), quebrando ciclos. Resetado após a execução (inclusive em caso de exceção). |
 
+### Builder
+
+| Classe | Descrição |
+|---|---|
+| `ContextBuilder(parent)` | Interface fluente para construir um contexto aninhado: métodos `add_<recurso>` encadeáveis (`add_parameter`, `add_service`, `add_singleton`, `add_class`, `add_reference`, `add_method`, `add_call`, `add_decorated`, `add_group` e o genérico `add(name, resource)`) registram recursos em memória; `build()` dá um `nested` no context pai com um `Container` desses recursos. |
+
+```python
+from logos_cdi.builder import ContextBuilder
+from logos_cdi.references import Reference
+
+child = ContextBuilder(parent_context) \
+    .add_parameter('db.host', 'localhost') \
+    .add_service('db', 'meu_modulo.Database', {'host': Reference('db.host')}) \
+    .build()
+
+child.get('db.host')  # 'localhost' (e o parent continua visível)
+```
+
 ### Exceções
 
 | Classe | Quando ocorre |
@@ -195,7 +212,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 uv run pytest -v
 ```
 
-122 testes cobrindo todos os módulos: container, context, application, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+143 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -209,10 +226,11 @@ src/logos_cdi/
 ├── resources.py      # Parameter, Service, Singleton (com safe_reference)
 ├── references.py     # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Group
 ├── util.py           # safe_reference: decorator ciclo-seguro para geradores
+├── builder.py        # ContextBuilder: interface fluente add_<recurso> + build() -> parent.nested(Container)
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 122 testes unitários e de integração
+tests/                # 143 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

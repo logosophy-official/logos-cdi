@@ -21,6 +21,7 @@ src/logos_cdi/
 ├── resources.py     # Parameter (valor literal, resolve aninhados), Service (instancia classe/factory)
 ├── references.py    # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Group
 ├── util.py          # safe_reference(): decorator ciclo-seguro para geradores
+├── builder.py       # ContextBuilder: interface fluente add_<recurso> + build() -> parent.nested(Container)
 ├── error.py         # CDIException, ResourceNotFoundException
 └── skills/          # SKILL.md empacotados no wheel (dados sob o module root; uv_build não tem wheel-include)
     └── <slug>/SKILL.md
@@ -34,6 +35,7 @@ tests/               # um test_<modulo>.py por módulo + conftest.py com fixture
 - `from __future__ import annotations` no topo dos módulos; imports absolutos do pacote (`from logos_cdi.x import y`).
 - Contratos em `abstract.py` como ABCs; implementações concretas nos demais módulos. Toda classe pública implementa uma ABC.
 - Recursos implementam `resolve(context, name='anonymous')`; referências implementam `get(context, name)` e herdam `resolve` que delega a `get`.
+- Módulos usam o `ContextBuilder` no `define_context`: `ContextBuilder(context).add_<recurso>(...).build()` (interface fluente; `build()` dá um `nested` no context pai com um `Container`).
 - Nomes de recursos usan notação com ponto (`parameter.foo`); `Group` casa nomes com regex e expõe o grupo nomeado `(?P<name>...)`.
 - Erros em `error.py`: `CDIException(message, container)` guarda `.container`; `ResourceNotFoundException(resource_name, container)` guarda `.resource_name`.
 - `Service` instancia com `object.__new__`, faz `yield` da instância antes de chamar `__init__` e injeta os parâmetros depois — sempre decorado com `@safe_reference()` para suportar ciclos (`Self()` e referências circulares entre serviços).
@@ -45,7 +47,7 @@ tests/               # um test_<modulo>.py por módulo + conftest.py com fixture
 
 - pytest com classes `TestX` e métodos `test_*`; um arquivo `tests/test_<modulo>.py` por módulo.
 - Fixtures compartilhadas em `tests/conftest.py` (`app`, `empty_context`, `context_with_param`).
-- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 111 testes).
+- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 143 testes).
 
 ## CI e publish (GitHub Actions)
 
