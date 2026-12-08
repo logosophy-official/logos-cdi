@@ -1,4 +1,4 @@
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Union
 from logos_cdi.abstract import AbstractReference, AbstractContext
 from importlib import import_module
 from contextvars import ContextVar, copy_context
@@ -34,12 +34,14 @@ class CurrentContext(AbstractReference):
 
 class Decorated(AbstractReference):
 
-    def __init__(self, decorated_context: AbstractContext):
+    def __init__(self, decorated_context: AbstractContext, resource_name: Optional[str] = None):
         super().__init__()
         self.decorated_context = decorated_context
+        self.resource_name = resource_name
 
     def get(self, context: AbstractContext, name: str) -> Any:
-        return self.decorated_context.get(name, context) if self.decorated_context.has(name, context) else None
+        target = self.resource_name or name
+        return self.decorated_context.get(target, context) if self.decorated_context.has(target, context) else None
 
 
 class Self(AbstractReference):
@@ -50,18 +52,19 @@ class Self(AbstractReference):
 
 class Method(AbstractReference):
 
-    def __init__(self, resource_name: str, method_name: str):
+    def __init__(self, resource_name: Union[str, AbstractReference], method_name: str):
         super().__init__()
         self.resource_name = resource_name
         self.method_name = method_name
 
     def get(self, context: AbstractContext, name: str) -> Any:
-        return getattr(context.get(self.resource_name), self.method_name)
+        target = self.resource_name.get(context, name) if isinstance(self.resource_name, AbstractReference) else context.get(self.resource_name)
+        return getattr(target, self.method_name)
 
 
 class Call(Method):
 
-    def __init__(self, resource_name: str, method_name: str, parameters: Optional[Mapping[str, Any]]):
+    def __init__(self, resource_name: Union[str, AbstractReference], method_name: str, parameters: Optional[Mapping[str, Any]]):
         super().__init__(resource_name, method_name)
         self.parameters = parameters
     

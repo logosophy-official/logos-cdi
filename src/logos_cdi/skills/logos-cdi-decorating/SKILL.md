@@ -32,6 +32,13 @@ decorated.get('name')      # 'logos'  (overrides local)
 
 Uso típico: embrulhar um contexto existente para adicionar recursos sem modificá-lo.
 
+- O segundo argumento opcional `resource_name` fixa qual recurso será lido do contexto decorado (por padrão, o mesmo nome do recurso que invoca o `Decorated`):
+
+```python
+ctx = Context(Container({'ref': Decorated(base, 'greeting')}))
+ctx.get('ref')  # base.get('greeting') — nome explícito, independente de 'ref'
+```
+
 - Se o nome **não existir** no contexto decorado (`decorated_context.has(name, context)` falso), `Decorated` retorna `None` em vez de levantar `ResourceNotFoundException`:
 
 ```python
