@@ -60,19 +60,18 @@ uv publish --index fury --username <usuario> --password <api-token> dist/*
 ```python
 from logos_cdi.abstract import AbstractContext
 from logos_cdi.application import Application, AbstractModule
-from logos_cdi.container import Container
+from logos_cdi.builder import ContextBuilder
 from logos_cdi.references import Reference, Group
-from logos_cdi.resources import Parameter
 
 
 class SampleModule(AbstractModule):
 
     def define_context(self, context: AbstractContext) -> AbstractContext:
-        return context.nested(Container({
-            'parameter.foo': Parameter('foo'),
-            'parameter.bar': Reference('parameter.foo'),          # aponta para parameter.foo
-            'parameter.group': Group(r'parameter\.(?P<name>.*)'), # agrupa por regex
-        }))
+        return ContextBuilder(context) \
+            .add_parameter('parameter.foo', 'foo') \
+            .add_reference('parameter.bar', 'parameter.foo') \
+            .add_group('parameter.group', r'parameter\.(?P<name>.*)') \
+            .build()   # dá um nested no context pai com um Container dos recursos
 
 
 app = Application(modules=[SampleModule()])
@@ -151,7 +150,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 
 ### Módulos
 
-`AbstractModule.define_context()` recebe um contexto e retorna um novo (geralmente aninhado). A `Application` encadeia todos os módulos em sequência — módulos posteriores têm prioridade (shadowing).
+`AbstractModule.define_context()` recebe um contexto e retorna um novo (geralmente aninhado, tipicamente via `ContextBuilder(context)...build()`). A `Application` encadeia todos os módulos em sequência — módulos posteriores têm prioridade (shadowing).
 
 ## Referência dos componentes
 
@@ -213,7 +212,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 uv run pytest -v
 ```
 
-140 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+143 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -231,7 +230,7 @@ src/logos_cdi/
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 140 testes unitários e de integração
+tests/                # 143 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

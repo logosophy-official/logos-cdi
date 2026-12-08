@@ -12,18 +12,20 @@ description: Load when creating or configuring a logos-cdi Application — modul
 ```python
 from logos_cdi.abstract import AbstractContext
 from logos_cdi.application import Application, AbstractModule
-from logos_cdi.container import Container
-from logos_cdi.resources import Parameter
+from logos_cdi.builder import ContextBuilder
 
 class SampleModule(AbstractModule):
     def define_context(self, context: AbstractContext) -> AbstractContext:
-        return context.nested(Container({
-            'parameter.foo': Parameter('foo'),
-        }))
+        return ContextBuilder(context) \
+            .add_parameter('parameter.foo', 'foo') \
+            .build()
 
 app = Application(modules=[SampleModule()])
 print(app.get('parameter.foo'))  # 'foo'
 ```
+
+- O padrão recomendado é usar `ContextBuilder` no `define_context`: `ContextBuilder(context).add_<recurso>(...).build()` dá um `nested` no context pai com um `Container` dos recursos (interface fluente: `add_parameter`, `add_service`, `add_singleton`, `add_class`, `add_reference`, `add_method`, `add_call`, `add_decorated`, `add_group`, genérico `add(name, resource)`).
+- Forma explícita equivalente: `return context.nested(Container({'parameter.foo': Parameter('foo')}))`.
 
 - `Application(modules=[...])` cria internamente um `Context(Container({'application': Parameter(self)}))` — ou seja, **sempre existe o recurso `'application'`** apontando para a própria Application.
 - Depois aplica `define_context` de cada módulo em sequência. **Módulos posteriores têm prioridade (shadowing)**: se dois definem o mesmo nome, vale o do último.

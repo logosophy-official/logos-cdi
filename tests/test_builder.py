@@ -1,5 +1,7 @@
 import pytest
 
+from logos_cdi.abstract import AbstractContext
+from logos_cdi.application import Application, AbstractModule
 from logos_cdi.builder import ContextBuilder
 from logos_cdi.container import Container
 from logos_cdi.context import Context
@@ -114,3 +116,35 @@ class TestContextBuilder:
         child = ContextBuilder(context_with_param).build()
         with pytest.raises(ResourceNotFoundException):
             child.get('missing')
+
+
+class BuilderModule(AbstractModule):
+
+    def define_context(self, context: AbstractContext) -> AbstractContext:
+        return ContextBuilder(context) \
+            .add_parameter('parameter.foo', 'foo') \
+            .add_reference('parameter.bar', 'parameter.foo') \
+            .add_group('parameter.group', r'parameter\.(?P<name>foo|bar)') \
+            .build()
+
+
+class TestBuilderModule:
+
+    def test_module_defines_context_with_builder(self):
+        app = Application(modules=[BuilderModule()])
+        assert app.get('parameter.foo') == 'foo'
+        assert app.get('parameter.bar') == 'foo'
+        assert app.get('parameter.group') == {'foo': 'foo', 'bar': 'foo'}
+
+    def test_module_builder_context_is_nested_in_application(self):
+        app = Application(modules=[BuilderModule()])
+        assert app.get('parameter.foo')
+        assert app.get('application') is app
+
+    def test_later_modules_shadow_earlier_ones(self):
+        class OverrideModule(AbstractModule):
+            def define_context(self, context: AbstractContext) -> AbstractContext:
+                return ContextBuilder(context).add_parameter('parameter.foo', 'shadowed').build()
+
+        app = Application(modules=[BuilderModule(), OverrideModule()])
+        assert app.get('parameter.foo') == 'shadowed'
