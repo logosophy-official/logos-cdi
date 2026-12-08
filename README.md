@@ -22,7 +22,7 @@ pip install logos-cdi \
 # name = "fury"
 # url = "https://pypi.fury.io/logosophy/"
 # explicit = true
-uv add logos-cdi==0.4.0
+uv add logos-cdi==0.7.0
 ```
 
 O `<api-token>` é o token da conta em Settings > Tokens no painel do Gemfury.
