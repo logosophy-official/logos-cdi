@@ -7,7 +7,7 @@ from logos_cdi.error import ResourceNotFoundException
 from logos_cdi.references import (
     Class, Reference, CurrentContext, Decorated, Self, Method, Call, Group,
 )
-from logos_cdi.resources import Parameter
+from logos_cdi.resources import Parameter, Service
 
 
 class TestClass:
@@ -310,3 +310,51 @@ class TestGroupCurrentOnly:
         }))
         assert child.get('group.own') == {'b': 'b'}
         assert child.get('group.all') == {'a': 'a', 'b': 'b'}
+
+
+class Conn:
+    def __init__(self, dsn):
+        self.dsn = dsn
+
+
+class TestDecoratedContextIsolation:
+
+    def test_decorated_resolves_with_decorated_context(self):
+        """Referências internas do recurso decorado resolvem no contexto decorado."""
+        inner = Context(Container({
+            'db.dsn': Parameter('inner-dsn'),
+            'db.conn': Service('tests.test_references.Conn', {'dsn': Reference('db.dsn')}),
+        }))
+        outer = Context(Container({
+            'db.dsn': Parameter('outer-dsn'),
+            'db.conn': Decorated(inner),
+        }))
+        assert outer.get('db.conn').dsn == 'inner-dsn'
+
+    def test_decorated_ignores_caller_shadowing(self):
+        inner = Context(Container({
+            'db.dsn': Parameter('inner-dsn'),
+            'dsn': Parameter('inner-value'),
+        }))
+        outer = Context(Container({
+            'dsn': Parameter('outer-value'),
+            'db.dsn': Decorated(inner),
+        }))
+        assert outer.get('db.dsn') == 'inner-dsn'
+
+    def test_decorated_walks_decorated_hierarchy_not_callers(self):
+        grand = Context(Container({'app.host': Parameter('grand-host')}))
+        inner_root = grand.nested(Container({}))
+        outer_root = Context(Container({'app.host': Parameter('outer-host')}))
+        outer = outer_root.nested(Container({'app.host': Decorated(inner_root)}))
+        assert outer.get('app.host') == 'grand-host'
+
+    def test_decorated_missing_in_decorated_returns_none(self):
+        inner = Context(Container({}))
+        outer = Context(Container({'x': Decorated(inner)}))
+        assert outer.get('x') is None
+
+    def test_decorated_delegates_by_name(self):
+        inner = Context(Container({'shared': Parameter('inner_val')}))
+        outer = Context(Container({'shared': Decorated(inner)}))
+        assert outer.get('shared') == 'inner_val'

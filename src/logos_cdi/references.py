@@ -39,7 +39,8 @@ class Decorated(AbstractReference):
         self.decorated_context = decorated_context
 
     def get(self, context: AbstractContext, name: str) -> Any:
-        return self.decorated_context.get(name, context) if self.decorated_context.has(name, context) else None
+        if not self.decorated_context.has(name, self.decorated_context): return None
+        return self.decorated_context.get(name, self.decorated_context)
 
 
 class Self(AbstractReference):
