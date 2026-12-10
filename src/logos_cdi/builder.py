@@ -3,7 +3,7 @@ from typing import Any, Mapping, Optional, Type
 from logos_cdi.abstract import AbstractContext, AbstractResource
 from logos_cdi.container import Container
 from logos_cdi.context import Context
-from logos_cdi.references import Class, Reference, Method, Call, Decorated, Group
+from logos_cdi.references import Class, Reference, Method, Call, Decorated, Group, Parent
 from logos_cdi.resources import Parameter, Service, Singleton, ContextSingleton
 
 
@@ -44,6 +44,9 @@ class ContextBuilder:
 
     def add_decorated(self, name: str, decorated_context: AbstractContext) -> 'ContextBuilder':
         return self.add(name, Decorated(decorated_context))
+
+    def add_parent(self, name: str) -> 'ContextBuilder':
+        return self.add(name, Parent())
 
     def add_group(self, name: str, pattern: str, lazy: bool = False, current_only: bool = False) -> 'ContextBuilder':
         return self.add(name, Group(pattern, lazy, current_only))

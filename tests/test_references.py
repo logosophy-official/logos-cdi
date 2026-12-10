@@ -5,7 +5,7 @@ from logos_cdi.container import Container
 from logos_cdi.context import Context
 from logos_cdi.error import ResourceNotFoundException
 from logos_cdi.references import (
-    Class, Reference, CurrentContext, Decorated, Self, Method, Call, Group,
+    Class, Reference, CurrentContext, Decorated, Self, Method, Call, Group, Parent,
 )
 from logos_cdi.resources import Parameter, Service
 
@@ -310,6 +310,44 @@ class TestGroupCurrentOnly:
         }))
         assert child.get('group.own') == {'b': 'b'}
         assert child.get('group.all') == {'a': 'a', 'b': 'b'}
+
+
+class TestParent:
+
+    def test_delegates_to_parent_by_name(self):
+        parent = Context(Container({'shared': Parameter('parent_val')}))
+        child = parent.nested(Container({'shared': Parent()}))
+        assert child.get('shared') == 'parent_val'
+
+    def test_returns_none_when_name_missing_in_parent(self):
+        parent = Context(Container({}))
+        child = parent.nested(Container({'x': Parent()}))
+        assert child.get('x') is None
+
+    def test_returns_none_on_root_context(self):
+        root = Context(Container({'x': Parent()}))
+        assert root.get('x') is None
+
+    def test_parent_walks_grandparent_hierarchy(self):
+        grand = Context(Container({'app.key': Parameter('grand_val')}))
+        parent = grand.nested(Container({}))
+        child = parent.nested(Container({'app.key': Parent()}))
+        assert child.get('app.key') == 'grand_val'
+
+    def test_resolves_with_parent_tree_not_child(self):
+        class Conn:
+            def __init__(self, dsn):
+                self.dsn = dsn
+
+        parent = Context(Container({
+            'db.dsn': Parameter('parent-dsn'),
+            'db.conn': Service('tests.test_references.Conn', {'dsn': Reference('db.dsn')}),
+        }))
+        child = parent.nested(Container({
+            'db.dsn': Parameter('child-dsn'),
+            'db.conn': Parent(),
+        }))
+        assert child.get('db.conn').dsn == 'parent-dsn'
 
 
 class Conn:

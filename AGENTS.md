@@ -19,7 +19,7 @@ src/logos_cdi/
 ├── context.py       # Context: hierarquia parent/children, lookup sobe na árvore
 ├── application.py   # Application + AbstractModule (ponto de entrada, encadeia módulos)
 ├── resources.py     # Parameter (valor literal, resolve aninhados), Service (instancia classe/factory), Singleton (cache na Application), ContextSingleton (cache por contexto, resolve com o contexto corrente)
-├── references.py    # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Group
+├── references.py    # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Parent, Group
 ├── util.py          # safe_reference(): decorator ciclo-seguro para geradores
 ├── builder.py       # ContextBuilder: interface fluente add_<recurso> + build() -> parent.nested(Container)
 ├── error.py         # CDIException, ResourceNotFoundException
@@ -47,7 +47,7 @@ tests/               # um test_<modulo>.py por módulo + conftest.py com fixture
 
 - pytest com classes `TestX` e métodos `test_*`; um arquivo `tests/test_<modulo>.py` por módulo.
 - Fixtures compartilhadas em `tests/conftest.py` (`app`, `empty_context`, `context_with_param`).
-- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 161 testes).
+- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 166 testes).
 
 ## CI e publish (GitHub Actions)
 
