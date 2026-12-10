@@ -187,7 +187,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 | `Method('recurso', 'atributo')` | Resolve outro recurso e retorna um método/atributo dele via `getattr`. |
 | `Call('recurso', 'metodo', params)` | Chama o método de outro recurso com kwargs resolvidos via `Parameter` (suporta referências aninhadas). |
 | `Decorated(ctx)` | Delega a resolução para outro contexto; retorna `None` se o nome não existir lá. |
-| `Group(pattern, lazy=False)` | Agrupa recursos que casam com o regex. `lazy=True` retorna `Reference`s não resolvidas; `lazy=False` resolve os valores e suporta auto referência circular. |
+| `Group(pattern, lazy=False, current_only=False)` | Agrupa recursos que casam com o regex. `lazy=True` retorna `Reference`s não resolvidas; `lazy=False` resolve os valores e suporta auto referência circular. `current_only=True` considera apenas os recursos do próprio contexto, sem subir na hierarquia (por padrão o grupo agrega também os dos contextos pais). |
 
 ### Utilidades
 
@@ -226,7 +226,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 uv run pytest -v
 ```
 
-150 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+155 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -244,7 +244,7 @@ src/logos_cdi/
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 150 testes unitários e de integração
+tests/                # 155 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

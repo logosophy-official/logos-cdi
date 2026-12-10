@@ -45,8 +45,8 @@ class ContextBuilder:
     def add_decorated(self, name: str, decorated_context: AbstractContext) -> 'ContextBuilder':
         return self.add(name, Decorated(decorated_context))
 
-    def add_group(self, name: str, pattern: str, lazy: bool = False) -> 'ContextBuilder':
-        return self.add(name, Group(pattern, lazy))
+    def add_group(self, name: str, pattern: str, lazy: bool = False, current_only: bool = False) -> 'ContextBuilder':
+        return self.add(name, Group(pattern, lazy, current_only))
 
     def build(self, type: Optional[Type[AbstractContext]] = None) -> AbstractContext:
         container = Container({resource_name: resource_instance for resource_name, resource_instance in self._resources.items()})
