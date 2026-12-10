@@ -34,8 +34,10 @@ class TestApplicationInit:
         child = app.nested(Container({}))
         assert child.get('context', child) is child
 
-    def test_parent_is_none(self, app):
-        assert app.parent() is None
+    def test_parent_returns_internal_context(self, app):
+        internal = app.parent()
+        assert internal is not None
+        assert internal.get('application') is app
 
     def test_empty_modules(self):
         app = Application(modules=[])
@@ -113,3 +115,17 @@ class TestDirname:
     def test_application_dirname_is_caller_file(self):
         app = Application(modules=[])
         assert app.dirname == Path(__file__)
+
+
+class TestApplicationParent:
+
+    def test_parent_chain_reaches_root_context(self, app):
+        """app.parent() devolve o contexto interno; subindo a cadeia chega-se à raiz (parent None)."""
+        current = app.parent()
+        while current.parent() is not None:
+            current = current.parent()
+        assert current.get('application') is app
+        assert current.get('context') is current
+
+    def test_bare_context_parent_is_none(self, empty_context):
+        assert empty_context.parent() is None
