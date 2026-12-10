@@ -264,3 +264,49 @@ class TestGroup:
         result = context.get('cfg.group')
         assert result['a'] == 'A'
         assert result['b'] == 'A'
+
+
+class TestGroupCurrentOnly:
+
+    def test_default_includes_parent_resources(self):
+        root = Context(Container({'app.a': Parameter('a')}))
+        child = root.nested(Container({
+            'app.b': Parameter('b'),
+            'group.all': Group(r'app\.(?P<name>.*)'),
+        }))
+        assert child.get('group.all') == {'a': 'a', 'b': 'b'}
+
+    def test_current_only_excludes_parent_resources(self):
+        root = Context(Container({'app.a': Parameter('a')}))
+        child = root.nested(Container({
+            'app.b': Parameter('b'),
+            'group.own': Group(r'app\.(?P<name>.*)', current_only=True),
+        }))
+        assert child.get('group.own') == {'b': 'b'}
+
+    def test_current_only_root_context(self):
+        root = Context(Container({
+            'app.a': Parameter('a'),
+            'group.own': Group(r'app\.(?P<name>.*)', current_only=True),
+        }))
+        assert root.get('group.own') == {'a': 'a'}
+
+    def test_current_only_with_lazy(self):
+        root = Context(Container({'app.a': Parameter('a')}))
+        child = root.nested(Container({
+            'app.b': Parameter('b'),
+            'group.own': Group(r'app\.(?P<name>.*)', lazy=True, current_only=True),
+        }))
+        group = child.get('group.own')
+        assert set(group.keys()) == {'b'}
+        assert group['b'].get(child, 'group.own') == 'b'
+
+    def test_current_only_does_not_affect_default_group(self):
+        root = Context(Container({'app.a': Parameter('a')}))
+        child = root.nested(Container({
+            'app.b': Parameter('b'),
+            'group.own': Group(r'app\.(?P<name>.*)', current_only=True),
+            'group.all': Group(r'app\.(?P<name>.*)'),
+        }))
+        assert child.get('group.own') == {'b': 'b'}
+        assert child.get('group.all') == {'a': 'a', 'b': 'b'}

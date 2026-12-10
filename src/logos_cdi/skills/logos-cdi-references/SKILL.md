@@ -74,6 +74,6 @@ app.get('parameter.group')
 ```
 
 - O padrão precisa do grupo nomeado `(?P<name>...)`; cada recurso que casa vira uma entrada no dict.
-- `Group` percorre os recursos do contexto **e dos parents**.
+- `Group` percorre os recursos do contexto **e dos parents**; `current_only=True` considera **apenas o próprio contexto**, sem subir na hierarquia.
 - `lazy=True` retorna o dict de `Reference`s sem resolver; `lazy=False` (padrão) resolve os valores e suporta auto referência circular (`group['group'] is group`).
 - Cache por contexto via `WeakKeyDictionary`; a resolução usa `ContextVar` + `copy_context()`.

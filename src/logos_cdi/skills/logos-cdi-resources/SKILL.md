@@ -46,3 +46,21 @@ Container({
 - Se resolve para outra coisa (factory): vale `yield from factory(lambda: Parameter(self._parameters).resolve(context, name))` — a factory recebe uma thunk lazy que resolve os parâmetros na hora certa.
 - `class_or_factory` pode ser string de path (`'modulo.Classe'`) ou uma `AbstractReference` (ex: `Class('modulo.Classe')`).
 - `parameters` é um mapping nome -> valor; valores podem ser `Parameter`, `Reference`, etc. (resolvidos via `Parameter` internamente).
+
+## Singleton e ContextSingleton — cache de instâncias
+
+```python
+from logos_cdi.resources import Singleton, ContextSingleton
+
+Container({
+    # Singleton: uma instância por Application; resolve no nível da aplicação
+    'db': Singleton('meu_modulo.Database', {'dsn': Reference('db.dsn')}),
+    # ContextSingleton: uma instância POR CONTEXTO; resolve com o contexto corrente
+    'session': ContextSingleton('meu_modulo.Session', {'user': Reference('user')}),
+})
+```
+
+- `Singleton` cacheia `self.instance` e resolve com a `Application` como contexto (`context.get('application')` se existir) — shadowing em contextos filhos é ignorado. Thread-safe (double-checked locking com `threading.Lock`).
+- `ContextSingleton` cacheia em `WeakKeyDictionary` chaveado pelo contexto da resolução — cada contexto recebe a própria instância, respeitando shadowing (diferente do `Singleton`). Thread-safe e ciclo-seguro (instância parcial exposta via `safe_reference`, suporta `Self()`).
+- Ambos estendem `Service`: `class_or_factory` e `parameters` seguem a mesma semântica do `Service`.
+- No `ContextBuilder`: `add_singleton(...)` e `add_context_singleton(...)`.
