@@ -39,7 +39,16 @@ class Decorated(AbstractReference):
         self.decorated_context = decorated_context
 
     def get(self, context: AbstractContext, name: str) -> Any:
-        return self.decorated_context.get(name, context) if self.decorated_context.has(name, context) else None
+        if not self.decorated_context.has(name, self.decorated_context): return None
+        return self.decorated_context.get(name, self.decorated_context)
+
+
+class Parent(AbstractReference):
+
+    def get(self, context: AbstractContext, name: str) -> Any:
+        parent = context.parent()
+        if parent is None or not parent.has(name, parent): return None
+        return parent.get(name, parent)
 
 
 class Self(AbstractReference):
@@ -73,18 +82,19 @@ class Call(Method):
 
 class Group(AbstractReference):
 
-    def __init__(self, pattern: str, lazy: bool = False):
+    def __init__(self, pattern: str, lazy: bool = False, current_only: bool = False):
         super().__init__()
         self.pattern = compile(pattern)
         self.cache = WeakKeyDictionary()
         self.resolution = ContextVar('resolution', default=None)
         self.lazy = lazy
+        self.current_only = current_only
 
     def _get(self, context: AbstractContext, name: str) -> Mapping[str, AbstractReference]:
         if context not in self.cache.keys():
             group = self.cache.setdefault(context, {})
             parent = context.parent()
-            if parent is not None:
+            if parent is not None and not self.current_only:
                 group.update(self._get(parent, name))
             for resource_name in context.resources().keys():
                 if match := self.pattern.match(resource_name):

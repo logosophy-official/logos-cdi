@@ -148,3 +148,10 @@ class TestBuilderModule:
 
         app = Application(modules=[BuilderModule(), OverrideModule()])
         assert app.get('parameter.foo') == 'shadowed'
+
+
+class TestBuilderParent:
+
+    def test_add_parent(self, context_with_param):
+        child = ContextBuilder(context_with_param).add_parent('name').build()
+        assert child.get('name') == 'test'

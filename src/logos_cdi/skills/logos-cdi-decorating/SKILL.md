@@ -7,7 +7,7 @@ description: Load when decorating, overriding or extending resources/contexts in
 
 ## Decorated — delegar resolução para outro contexto
 
-`Decorated(decorated_context)` resolve o recurso chamando `decorated_context.get(name, context)` — ou seja, "decora" outro contexto, podendo adicionar/sobrescrever recursos em volta dele:
+`Decorated(decorated_context)` resolve o recurso chamando `decorated_context.get(name, decorated_context)` — delegação **pelo mesmo nome** para outro contexto (autocontido: resolve com o próprio contexto decorado, não com o contexto do chamador):
 
 ```python
 from logos_cdi.container import Container
@@ -20,19 +20,21 @@ base = Context(Container({
     'name': Parameter('world'),
 }))
 
-# contexto decorado: herda 'greeting' de base e sobrescreve 'name'
+# contexto decorado: 'greeting' vem de base (mesmo nome); 'name' é override local
 decorated = Context(Container({
     'name': Parameter('logos'),
-    'message': Decorated(base),  # qualquer nome cai no base; 'greeting' vem de lá
+    'greeting': Decorated(base),  # delega 'greeting' para base
 }))
 
 decorated.get('greeting')  # 'hello'  (veio do contexto decorado)
-decorated.get('name')      # 'logos'  (overrides local)
+decorated.get('name')      # 'logos'  (override local)
 ```
 
-Uso típico: embrulhar um contexto existente para adicionar recursos sem modificá-lo.
+Uso típico: embrulhar um contexto existente para adicionar/sobrescrever recursos por nome sem modificá-lo.
 
-- Se o nome **não existir** no contexto decorado (`decorated_context.has(name, context)` falso), `Decorated` retorna `None` em vez de levantar `ResourceNotFoundException`:
+- Se o nome **não existir** no contexto decorado (`decorated_context.has(name, decorated_context)` falso), `Decorated` retorna `None` em vez de levantar `ResourceNotFoundException`:
+
+- **Autocontido**: referências internas do recurso decorado (ex: `Reference('db.dsn')` dentro de um `Service` do contexto decorado) resolvem na árvore **do contexto decorado** — shadowing do chamador não vaza para dentro.
 
 ```python
 base = Context(Container({}))  # vazio

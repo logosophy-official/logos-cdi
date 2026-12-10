@@ -4,7 +4,7 @@ from logos_cdi.abstract import AbstractReference
 from logos_cdi.container import Container
 from logos_cdi.context import Context
 from logos_cdi.references import Reference, Self
-from logos_cdi.resources import Parameter, Service, Singleton
+from logos_cdi.resources import Parameter, Service, Singleton, ContextSingleton
 
 
 class TestParameter:
@@ -330,3 +330,63 @@ class TestSingleton:
         child1 = app.nested(Container({'a': Parameter(1)}))
         child2 = app.nested(Container({'a': Parameter(2)}))
         assert child1.get('s') is child2.get('s') is app.get('s')
+
+
+class TestContextSingleton:
+
+    def test_same_context_returns_same_instance(self):
+        context = Context(Container({
+            's': ContextSingleton('tests.test_resources.SampleService', {'name': Parameter('ctx')}),
+        }))
+        assert context.get('s') is context.get('s')
+
+    def test_different_contexts_get_different_instances(self):
+        resource = ContextSingleton('tests.test_resources.SampleService', {'name': Parameter('x')})
+        root = Context(Container({'s': resource}))
+        child = root.nested(Container({'s': resource}))
+        assert root.get('s') is not child.get('s')
+        assert root.get('s').name == 'x'
+        assert child.get('s').name == 'x'
+
+    def test_resolution_uses_current_context(self):
+        """Diferente do Singleton: resolve com o contexto corrente, respeitando shadowing."""
+        resource = ContextSingleton('tests.test_resources.SampleService', {'name': Reference('base')})
+        root = Context(Container({
+            'base': Parameter('root-value'),
+            's': resource,
+        }))
+        child = root.nested(Container({
+            'base': Parameter('child-value'),
+            's': resource,
+        }))
+        assert root.get('s').name == 'root-value'
+        assert child.get('s').name == 'child-value'
+
+    def test_child_resolution_creates_own_instance(self):
+        """A resolução usa o contexto de origem do lookup: o filho cria a própria instância."""
+        resource = ContextSingleton('tests.test_resources.SampleService', {'name': Parameter('n')})
+        root = Context(Container({'s': resource}))
+        child = root.nested(Container({}))
+        assert child.get('s') is not root.get('s')
+        assert child.get('s') is child.get('s')
+
+    def test_circular_reference_with_self(self):
+        context = Context(Container({
+            'n': ContextSingleton('tests.test_resources.SelfRefService', {'ref': Self()}),
+        }))
+        node = context.get('n')
+        assert node.ref is node
+        assert context.get('n') is node
+
+    def test_circular_reference_between_context_singletons(self):
+        resource_a = ContextSingleton('tests.test_resources.ServiceA', {'b': Reference('b')})
+        resource_b = ContextSingleton('tests.test_resources.ServiceB', {'a': Reference('a')})
+        context = Context(Container({'a': resource_a, 'b': resource_b}))
+        a = context.get('a')
+        assert a.b.a is a
+
+    def test_cache_is_per_resource_per_context(self):
+        resource = ContextSingleton('tests.test_resources.SampleService', {'name': Parameter('x')})
+        other = ContextSingleton('tests.test_resources.SampleService', {'name': Parameter('x')})
+        context = Context(Container({'s': resource, 'o': other}))
+        assert context.get('s') is not context.get('o')

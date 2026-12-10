@@ -5,9 +5,9 @@ from logos_cdi.container import Container
 from logos_cdi.context import Context
 from logos_cdi.error import ResourceNotFoundException
 from logos_cdi.references import (
-    Class, Reference, CurrentContext, Decorated, Self, Method, Call, Group,
+    Class, Reference, CurrentContext, Decorated, Self, Method, Call, Group, Parent,
 )
-from logos_cdi.resources import Parameter
+from logos_cdi.resources import Parameter, Service
 
 
 class TestClass:
@@ -264,3 +264,135 @@ class TestGroup:
         result = context.get('cfg.group')
         assert result['a'] == 'A'
         assert result['b'] == 'A'
+
+
+class TestGroupCurrentOnly:
+
+    def test_default_includes_parent_resources(self):
+        root = Context(Container({'app.a': Parameter('a')}))
+        child = root.nested(Container({
+            'app.b': Parameter('b'),
+            'group.all': Group(r'app\.(?P<name>.*)'),
+        }))
+        assert child.get('group.all') == {'a': 'a', 'b': 'b'}
+
+    def test_current_only_excludes_parent_resources(self):
+        root = Context(Container({'app.a': Parameter('a')}))
+        child = root.nested(Container({
+            'app.b': Parameter('b'),
+            'group.own': Group(r'app\.(?P<name>.*)', current_only=True),
+        }))
+        assert child.get('group.own') == {'b': 'b'}
+
+    def test_current_only_root_context(self):
+        root = Context(Container({
+            'app.a': Parameter('a'),
+            'group.own': Group(r'app\.(?P<name>.*)', current_only=True),
+        }))
+        assert root.get('group.own') == {'a': 'a'}
+
+    def test_current_only_with_lazy(self):
+        root = Context(Container({'app.a': Parameter('a')}))
+        child = root.nested(Container({
+            'app.b': Parameter('b'),
+            'group.own': Group(r'app\.(?P<name>.*)', lazy=True, current_only=True),
+        }))
+        group = child.get('group.own')
+        assert set(group.keys()) == {'b'}
+        assert group['b'].get(child, 'group.own') == 'b'
+
+    def test_current_only_does_not_affect_default_group(self):
+        root = Context(Container({'app.a': Parameter('a')}))
+        child = root.nested(Container({
+            'app.b': Parameter('b'),
+            'group.own': Group(r'app\.(?P<name>.*)', current_only=True),
+            'group.all': Group(r'app\.(?P<name>.*)'),
+        }))
+        assert child.get('group.own') == {'b': 'b'}
+        assert child.get('group.all') == {'a': 'a', 'b': 'b'}
+
+
+class TestParent:
+
+    def test_delegates_to_parent_by_name(self):
+        parent = Context(Container({'shared': Parameter('parent_val')}))
+        child = parent.nested(Container({'shared': Parent()}))
+        assert child.get('shared') == 'parent_val'
+
+    def test_returns_none_when_name_missing_in_parent(self):
+        parent = Context(Container({}))
+        child = parent.nested(Container({'x': Parent()}))
+        assert child.get('x') is None
+
+    def test_returns_none_on_root_context(self):
+        root = Context(Container({'x': Parent()}))
+        assert root.get('x') is None
+
+    def test_parent_walks_grandparent_hierarchy(self):
+        grand = Context(Container({'app.key': Parameter('grand_val')}))
+        parent = grand.nested(Container({}))
+        child = parent.nested(Container({'app.key': Parent()}))
+        assert child.get('app.key') == 'grand_val'
+
+    def test_resolves_with_parent_tree_not_child(self):
+        class Conn:
+            def __init__(self, dsn):
+                self.dsn = dsn
+
+        parent = Context(Container({
+            'db.dsn': Parameter('parent-dsn'),
+            'db.conn': Service('tests.test_references.Conn', {'dsn': Reference('db.dsn')}),
+        }))
+        child = parent.nested(Container({
+            'db.dsn': Parameter('child-dsn'),
+            'db.conn': Parent(),
+        }))
+        assert child.get('db.conn').dsn == 'parent-dsn'
+
+
+class Conn:
+    def __init__(self, dsn):
+        self.dsn = dsn
+
+
+class TestDecoratedContextIsolation:
+
+    def test_decorated_resolves_with_decorated_context(self):
+        """Referências internas do recurso decorado resolvem no contexto decorado."""
+        inner = Context(Container({
+            'db.dsn': Parameter('inner-dsn'),
+            'db.conn': Service('tests.test_references.Conn', {'dsn': Reference('db.dsn')}),
+        }))
+        outer = Context(Container({
+            'db.dsn': Parameter('outer-dsn'),
+            'db.conn': Decorated(inner),
+        }))
+        assert outer.get('db.conn').dsn == 'inner-dsn'
+
+    def test_decorated_ignores_caller_shadowing(self):
+        inner = Context(Container({
+            'db.dsn': Parameter('inner-dsn'),
+            'dsn': Parameter('inner-value'),
+        }))
+        outer = Context(Container({
+            'dsn': Parameter('outer-value'),
+            'db.dsn': Decorated(inner),
+        }))
+        assert outer.get('db.dsn') == 'inner-dsn'
+
+    def test_decorated_walks_decorated_hierarchy_not_callers(self):
+        grand = Context(Container({'app.host': Parameter('grand-host')}))
+        inner_root = grand.nested(Container({}))
+        outer_root = Context(Container({'app.host': Parameter('outer-host')}))
+        outer = outer_root.nested(Container({'app.host': Decorated(inner_root)}))
+        assert outer.get('app.host') == 'grand-host'
+
+    def test_decorated_missing_in_decorated_returns_none(self):
+        inner = Context(Container({}))
+        outer = Context(Container({'x': Decorated(inner)}))
+        assert outer.get('x') is None
+
+    def test_decorated_delegates_by_name(self):
+        inner = Context(Container({'shared': Parameter('inner_val')}))
+        outer = Context(Container({'shared': Decorated(inner)}))
+        assert outer.get('shared') == 'inner_val'
