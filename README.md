@@ -133,6 +133,7 @@ Application  (raiz, sem parent)
                     ├── Method         → retorna um método/atributo de outro recurso
                     ├── Call           → chama um método de outro recurso com parâmetros resolvidos
                     ├── Decorated      → delega para outro contexto (None se o nome não existir lá)
+                    ├── Parent         → delega para o contexto pai (None se não houver pai ou o nome não existir lá)
                     └── Group          → agrupa recursos por regex (com auto referência)
 ```
 
@@ -173,6 +174,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 | `Method('recurso', 'atributo')` | Resolve outro recurso e retorna um método/atributo dele via `getattr`. |
 | `Call('recurso', 'metodo', params)` | Chama o método de outro recurso com kwargs resolvidos via `Parameter` (suporta referências aninhadas). |
 | `Decorated(ctx)` | Delega a resolução para outro contexto; retorna `None` se o nome não existir lá. |
+| `Parent(context=None)` | Como o `Decorated`, mas delega para o **contexto pai** (do contexto corrente ou do contexto explícito); retorna `None` se não houver pai ou o nome não existir lá. Resolve autocontido na árvore do pai. |
 | `Group(pattern, lazy=False)` | Agrupa recursos que casam com o regex. `lazy=True` retorna `Reference`s não resolvidas; `lazy=False` resolve os valores e suporta auto referência circular. |
 
 ### Utilidades
@@ -185,7 +187,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 
 | Classe | Descrição |
 |---|---|
-| `ContextBuilder(parent)` | Interface fluente para construir um contexto aninhado: métodos `add_<recurso>` encadeáveis (`add_parameter`, `add_service`, `add_singleton`, `add_class`, `add_reference`, `add_method`, `add_call`, `add_decorated`, `add_group` e o genérico `add(name, resource)`) registram recursos em memória; `build()` dá um `nested` no context pai com um `Container` desses recursos. |
+| `ContextBuilder(parent)` | Interface fluente para construir um contexto aninhado: métodos `add_<recurso>` encadeáveis (`add_parameter`, `add_service`, `add_singleton`, `add_class`, `add_reference`, `add_method`, `add_call`, `add_decorated`, `add_parent`, `add_group` e o genérico `add(name, resource)`) registram recursos em memória; `build()` dá um `nested` no context pai com um `Container` desses recursos. |
 
 ```python
 from logos_cdi.builder import ContextBuilder
@@ -212,7 +214,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 uv run pytest -v
 ```
 
-143 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+150 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -230,7 +232,7 @@ src/logos_cdi/
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 143 testes unitários e de integração
+tests/                # 150 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

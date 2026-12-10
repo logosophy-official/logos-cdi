@@ -77,3 +77,25 @@ app.get('parameter.group')
 - `Group` percorre os recursos do contexto **e dos parents**.
 - `lazy=True` retorna o dict de `Reference`s sem resolver; `lazy=False` (padrão) resolve os valores e suporta auto referência circular (`group['group'] is group`).
 - Cache por contexto via `WeakKeyDictionary`; a resolução usa `ContextVar` + `copy_context()`.
+
+## Decorated e Parent — delegação para outro contexto
+
+```python
+from logos_cdi.references import Decorated, Parent
+
+base = Context(Container({'greeting': Parameter('hello')}))
+
+# Decorated: delega para um contexto explícito, pelo MESMO nome do recurso
+decorated = Context(Container({'greeting': Decorated(base)}))
+decorated.get('greeting')  # 'hello'
+
+# Parent: delega para o contexto PAI (do contexto corrente), pelo MESMO nome
+parent = Context(Container({'greeting': Parameter('parent-hello')}))
+child = parent.nested(Container({'greeting': Parent()}))
+child.get('greeting')  # 'parent-hello'
+```
+
+- Ambos resolvem **autocontidos**: a árvore usada é a do contexto de destino (`decorated_context` ou o pai), não a do chamador — shadowing do chamador não vaza.
+- Retornam `None` se o nome não existir no destino (ou se não houver pai, no caso do `Parent`) — nunca `ResourceNotFoundException`.
+- `Parent(context=None)` aceita um contexto explícito opcional: delega para `context.parent()` em vez do contexto corrente.
+- No `ContextBuilder`: `add_decorated(name, ctx)` e `add_parent(name, context=None)`.

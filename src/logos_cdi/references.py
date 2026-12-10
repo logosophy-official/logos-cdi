@@ -42,6 +42,18 @@ class Decorated(AbstractReference):
         return self.decorated_context.get(name, context) if self.decorated_context.has(name, context) else None
 
 
+class Parent(AbstractReference):
+
+    def __init__(self, context: Optional[AbstractContext] = None):
+        super().__init__()
+        self.context = context
+
+    def get(self, context: AbstractContext, name: str) -> Any:
+        parent = (self.context or context).parent()
+        if parent is None or not parent.has(name, parent): return None
+        return parent.get(name, parent)
+
+
 class Self(AbstractReference):
 
     def get(self, context: AbstractContext, name: str) -> Any:
