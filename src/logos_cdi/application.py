@@ -41,7 +41,7 @@ class Application(AbstractModule, AbstractContext):
         return self._context.nested(container)
 
     def parent(self) -> Optional[AbstractContext]:
-        return None
+        return self._context
 
     def children(self) -> Iterable[AbstractContext]:
         return self._context.children()

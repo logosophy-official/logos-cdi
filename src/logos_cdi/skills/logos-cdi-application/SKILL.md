@@ -42,7 +42,8 @@ child = root.nested(Container({'db.port': Parameter(5432)}))
 
 child.get('db.host')   # 'localhost' — achou no parent
 child.get('db.port')   # 5432 — achou no próprio container
-root.parent()          # None
+root.parent()          # None (raiz é um Context puro)
+app.parent()           # a Application devolve o SEU contexto interno (self._context)
 child.parent() is root # True
 list(child.children()) # []
 ```

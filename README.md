@@ -22,7 +22,7 @@ pip install logos-cdi \
 # name = "fury"
 # url = "https://pypi.fury.io/logosophy/"
 # explicit = true
-uv add logos-cdi==0.8.0
+uv add logos-cdi==0.8.1
 ```
 
 O `<api-token>` é o token da conta em Settings > Tokens no painel do Gemfury.
@@ -131,7 +131,7 @@ O `ContextSingleton` estende `Service` com cache **por contexto** (lifetime "sco
 ## Conceitos
 
 ```
-Application  (raiz, sem parent)
+Application  (raiz; parent() devolve o contexto interno)
   └── Context  (hierárquico: parent → children)
         └── Container  (mapeia nome → Resource)
               ├── Parameter   → valor literal, resolve referências aninhadas
@@ -228,7 +228,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 uv run pytest -v
 ```
 
-166 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+168 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -246,7 +246,7 @@ src/logos_cdi/
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 166 testes unitários e de integração
+tests/                # 168 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel
