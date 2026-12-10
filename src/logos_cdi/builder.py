@@ -42,8 +42,8 @@ class ContextBuilder:
     def add_decorated(self, name: str, decorated_context: AbstractContext) -> 'ContextBuilder':
         return self.add(name, Decorated(decorated_context))
 
-    def add_parent(self, name: str, context: Optional[AbstractContext] = None) -> 'ContextBuilder':
-        return self.add(name, Parent(context))
+    def add_parent(self, name: str) -> 'ContextBuilder':
+        return self.add(name, Parent())
 
     def add_group(self, name: str, pattern: str, lazy: bool = False) -> 'ContextBuilder':
         return self.add(name, Group(pattern, lazy))

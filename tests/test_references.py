@@ -303,12 +303,6 @@ class TestParent:
         }))
         assert child.get('db.conn').dsn == 'parent-dsn'
 
-    def test_explicit_context_delegates_to_its_parent(self):
-        grand = Context(Container({'shared': Parameter('grand_val')}))
-        parent = grand.nested(Container({}))
-        unrelated = Context(Container({'shared': Parent(parent)}))
-        assert unrelated.get('shared') == 'grand_val'
-
 
 class Conn:
     def __init__(self, dsn):

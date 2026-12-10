@@ -97,5 +97,4 @@ child.get('greeting')  # 'parent-hello'
 
 - Ambos resolvem **autocontidos**: a árvore usada é a do contexto de destino (`decorated_context` ou o pai), não a do chamador — shadowing do chamador não vaza.
 - Retornam `None` se o nome não existir no destino (ou se não houver pai, no caso do `Parent`) — nunca `ResourceNotFoundException`.
-- `Parent(context=None)` aceita um contexto explícito opcional: delega para `context.parent()` em vez do contexto corrente.
-- No `ContextBuilder`: `add_decorated(name, ctx)` e `add_parent(name, context=None)`.
+- No `ContextBuilder`: `add_decorated(name, ctx)` e `add_parent(name)`.
