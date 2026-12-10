@@ -116,6 +116,18 @@ O `Singleton` estende `Service` com cache: a primeira resolução cria a instân
 
 A resolução da classe e dos parâmetros usa sempre a `Application` como contexto (`context.get('application')`), não o contexto corrente: um singleton sempre enxerga os recursos do nível da aplicação, mesmo quando resolvido a partir de um contexto aninhado (shadowing em filhos é ignorado). Em árvores de contextos sem `Application`, o contexto corrente é usado.
 
+### ContextSingleton
+
+```python
+from logos_cdi.resources import ContextSingleton
+
+# 'session': ContextSingleton('meu_modulo.Session', {'user': Reference('user')})
+# app.get('session') is app.get('session')              → True
+# app.get('session') is child_context.get('session')     → False (instância por contexto)
+```
+
+O `ContextSingleton` estende `Service` com cache **por contexto** (lifetime "scoped"): a instância é criada uma vez por contexto e cacheada em um `WeakKeyDictionary` chaveado pelo contexto da resolução. Diferente do `Singleton`, resolve com o **contexto corrente** (respeitando shadowing em contextos aninhados) e ignora a `Application`. Thread-safe (double-checked locking) e ciclo-seguro (`Self()` e ciclos entre context singletons).
+
 ## Conceitos
 
 ```
@@ -125,6 +137,7 @@ Application  (raiz, sem parent)
               ├── Parameter   → valor literal, resolve referências aninhadas
               ├── Service     → instancia classe/factory com parâmetros injetados (ciclo seguro)
               ├── Singleton   → como Service, mas cacheia a instância (thread-safe, ciclo seguro)
+              ├── ContextSingleton → como Service, mas cacheia uma instância POR CONTEXTO (thread-safe, ciclo seguro)
               └── Reference   → ponteiro para outro recurso:
                     ├── Class          → importa classe por path (ex: 'meu_modulo.MinhaClasse')
                     ├── Reference      → resolve outro recurso pelo nome
@@ -161,6 +174,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 | `Parameter(value)` | Valor literal. Resolve recursivamente `AbstractReference` e `AbstractResource` aninhados em dicts/listas. |
 | `Service(class_or_factory, parameters)` | Instancia uma classe (por path string ou `Reference`) com kwargs injetados. Se `class_or_factory` não for uma classe, é tratada como factory e recebe uma callable lazy para os parâmetros. Usa `safe_reference()` para suportar ciclos. |
 | `Singleton(class_or_factory, parameters)` | Como `Service`, mas cacheia a instância: `resolve()` retorna sempre o mesmo objeto. Thread-safe (double-checked locking) e ciclo-seguro — a instância parcial é exposta durante a resolução, suportando `Self()` e ciclos entre singletons. Resolve com a `Application` como contexto, não o corrente. |
+| `ContextSingleton(class_or_factory, parameters)` | Como `Service`, mas cacheia **uma instância por contexto**: `WeakKeyDictionary` chaveado pelo contexto da resolução. Resolve com o contexto corrente (respeita shadowing; ignora a `Application`). Thread-safe e ciclo-seguro. |
 
 ### References
 
@@ -185,7 +199,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 
 | Classe | Descrição |
 |---|---|
-| `ContextBuilder(parent)` | Interface fluente para construir um contexto aninhado: métodos `add_<recurso>` encadeáveis (`add_parameter`, `add_service`, `add_singleton`, `add_class`, `add_reference`, `add_method`, `add_call`, `add_decorated`, `add_group` e o genérico `add(name, resource)`) registram recursos em memória; `build()` dá um `nested` no context pai com um `Container` desses recursos. |
+| `ContextBuilder(parent)` | Interface fluente para construir um contexto aninhado: métodos `add_<recurso>` encadeáveis (`add_parameter`, `add_service`, `add_singleton`, `add_context_singleton`, `add_class`, `add_reference`, `add_method`, `add_call`, `add_decorated`, `add_group` e o genérico `add(name, resource)`) registram recursos em memória; `build()` dá um `nested` no context pai com um `Container` desses recursos. |
 
 ```python
 from logos_cdi.builder import ContextBuilder
@@ -212,7 +226,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 uv run pytest -v
 ```
 
-143 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+150 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -223,14 +237,14 @@ src/logos_cdi/
 ├── container.py      # Container: armazena recursos por nome e resolve
 ├── context.py        # Context: hierarquia parent/children com lookup recursivo
 ├── application.py    # Application + AbstractModule: ponto de entrada e módulos
-├── resources.py      # Parameter, Service, Singleton (com safe_reference)
+├── resources.py      # Parameter, Service, Singleton, ContextSingleton (com safe_reference)
 ├── references.py     # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Group
 ├── util.py           # safe_reference: decorator ciclo-seguro para geradores
 ├── builder.py        # ContextBuilder: interface fluente add_<recurso> + build() -> parent.nested(Container)
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 143 testes unitários e de integração
+tests/                # 150 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

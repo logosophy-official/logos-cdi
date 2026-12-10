@@ -1,5 +1,6 @@
 from typing import Any, Mapping, Union
 from threading import Lock
+from weakref import WeakKeyDictionary
 from logos_cdi.abstract import AbstractResource, AbstractContext, AbstractReference
 from logos_cdi.util import safe_reference
 
@@ -61,3 +62,17 @@ class Singleton(Service):
         return self.instance
 
 
+class ContextSingleton(Service):
+
+    def __init__(self, class_or_factory, parameters):
+        super().__init__(class_or_factory, parameters)
+        self.cache = WeakKeyDictionary()
+        self.lock = Lock()
+
+    def resolve(self, context, name='anonymous'):
+        if context not in self.cache.keys():
+            with self.lock:
+                if context not in self.cache.keys():
+                    for instance in Service.resolve.__wrapped__(self, context, name):
+                        self.cache[context] = instance
+        return self.cache[context]

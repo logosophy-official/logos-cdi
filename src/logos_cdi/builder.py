@@ -4,7 +4,7 @@ from logos_cdi.abstract import AbstractContext, AbstractResource
 from logos_cdi.container import Container
 from logos_cdi.context import Context
 from logos_cdi.references import Class, Reference, Method, Call, Decorated, Group
-from logos_cdi.resources import Parameter, Service, Singleton
+from logos_cdi.resources import Parameter, Service, Singleton, ContextSingleton
 
 
 class ContextBuilder:
@@ -26,6 +26,9 @@ class ContextBuilder:
 
     def add_singleton(self, name: str, class_or_factory: Any, parameters: Optional[Mapping[str, Any]] = None) -> 'ContextBuilder':
         return self.add(name, Singleton(class_or_factory, parameters or {}))
+
+    def add_context_singleton(self, name: str, class_or_factory: Any, parameters: Optional[Mapping[str, Any]] = None) -> 'ContextBuilder':
+        return self.add(name, ContextSingleton(class_or_factory, parameters or {}))
 
     def add_class(self, name: str, class_path: str) -> 'ContextBuilder':
         return self.add(name, Class(class_path))
