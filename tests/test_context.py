@@ -73,6 +73,7 @@ class TestContextGet:
         with pytest.raises(ResourceNotFoundException) as exc_info:
             empty_context.get('nope')
         assert exc_info.value.resource_name == 'nope'
+        assert exc_info.value.container is empty_context
 
     def test_get_deep_hierarchy(self):
         root = Context(Container({'root_key': Parameter('root_val')}))

@@ -33,7 +33,7 @@ class Context(AbstractContext):
             return self._container.get(name, context or self)
         if self._parent is not None and self._parent.has(name, context or self):
             return self._parent.get(name, context or self)
-        raise ResourceNotFoundException(name, context)
+        raise ResourceNotFoundException(name, context or self)
 
     def resources(self, context: Optional[AbstractContext] = None) -> Mapping[str, AbstractResource]:
         return self._container.resources(context or self)

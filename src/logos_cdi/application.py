@@ -3,7 +3,7 @@ from inspect import currentframe, getframeinfo
 from pathlib import Path
 from os.path import dirname
 from abc import ABC, abstractmethod
-from typing import Iterable, Optional, Mapping, Any
+from typing import Iterable, Optional, Mapping, Any, Type
 from logos_cdi.abstract import AbstractContext, AbstractResource, AbstractContainer
 from logos_cdi.container import Container
 from logos_cdi.context import Context
@@ -37,8 +37,8 @@ class Application(AbstractModule, AbstractContext):
             context = module.define_context(context)
         return context
 
-    def nested(self, container: AbstractContainer) -> AbstractContext:
-        return self._context.nested(container)
+    def nested(self, container: AbstractContainer, type: Optional[Type[AbstractContext]] = None) -> AbstractContext:
+        return self._context.nested(container, type=type)
 
     def parent(self) -> Optional[AbstractContext]:
         return self._context

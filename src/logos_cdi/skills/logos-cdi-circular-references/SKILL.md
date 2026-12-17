@@ -16,14 +16,26 @@ description: Load when handling circular or self references in logos-cdi — saf
 ```python
 @safe_reference()
 def resolve(self, context, name='anonymous'):
-    factory = self._class_or_factory.get(context, name)
+    factory = (
+        self._class_or_factory.get(context, name)
+        if isinstance(self._class_or_factory, AbstractReference)
+        else self._class_or_factory
+    )
     if isinstance(factory, type):
-        instance = object.__new__(factory)   # instância "crua", sem __init__
-        yield instance                        # expõe a parcial para referências circulares
-        parameters = Parameter(self._parameters).resolve(context, name)
-        instance.__init__(**parameters)       # só agora injeta e inicializa
+        if factory.__new__ is object.__new__:
+            instance = object.__new__(factory)
+            yield instance
+            parameters = Parameter(self._parameters).resolve(context, name)
+            instance.__init__(**parameters)
+        else:
+            parameters = Parameter(self._parameters).resolve(context, name)
+            yield factory(**parameters)
     else:
-        yield from factory(lambda: Parameter(self._parameters).resolve(context, name))
+        result = factory(lambda: Parameter(self._parameters).resolve(context, name))
+        if isinstance(result, GeneratorType):
+            yield from result
+        else:
+            yield result
 ```
 
 `safe_reference()` (em `logos_cdi/util.py`) usa `WeakKeyDictionary` + `ContextVar`: cada `yield` registra o valor; uma chamada recursiva durante a resolução recebe esse valor parcial; ao sair, o `ContextVar` é resetado (inclusive em exceção). O retorno final é o **último** `yield`.
@@ -62,4 +74,6 @@ Container({
 
 - Use `Self()` quando um serviço precisa de si mesmo.
 - Use `Reference('outro')` para ciclos entre serviços — o `safe_reference` entrega a instância parcial.
+- A instância parcial está disponível para classes que usam `object.__new__`; classes com `__new__` customizado usam construção normal e não expõem uma parcial.
+- Factories geradoras devem fazer `yield` do valor parcial antes de resolver dependências circulares.
 - Se um recurso custom seu for generator e puder ser reentrante, decore com `@safe_reference()`.
