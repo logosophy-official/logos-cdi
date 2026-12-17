@@ -31,20 +31,12 @@ class Service(AbstractResource):
 
     def __init__(self, class_or_factory: Union[AbstractReference, str, Callable[..., Any]], parameters: Mapping[str, Any]):
         super().__init__()
-        self._class_or_factory = (
-            Class(class_or_factory)
-            if isinstance(class_or_factory, str)
-            else class_or_factory
-        )
+        self._class_or_factory = Class(class_or_factory) if isinstance(class_or_factory, str) else class_or_factory
         self._parameters = parameters
 
     @safe_reference()
     def resolve(self, context: AbstractContext, name: str = 'anonymous') -> Any:
-        factory = (
-            self._class_or_factory.get(context, name)
-            if isinstance(self._class_or_factory, AbstractReference)
-            else self._class_or_factory
-        )
+        factory = self._class_or_factory.get(context, name) if isinstance(self._class_or_factory, AbstractReference) else self._class_or_factory
         if isinstance(factory, type):
             if factory.__new__ is object.__new__:
                 instance = object.__new__(factory)

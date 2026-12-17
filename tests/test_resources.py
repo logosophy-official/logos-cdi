@@ -248,10 +248,7 @@ class TestServiceFactory:
         assert context.get('svc') == 'HELLO'
 
     def test_direct_regular_factory(self):
-        service = Service(
-            lambda resolve_params: resolve_params()['name'].upper(),
-            {'name': Parameter('hello')},
-        )
+        service = Service(lambda resolve_params: resolve_params()['name'].upper(), {'name': Parameter('hello')})
         assert service.resolve(Context(Container({}))) == 'HELLO'
 
 

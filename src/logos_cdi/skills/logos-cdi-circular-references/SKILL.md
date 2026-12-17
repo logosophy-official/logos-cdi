@@ -16,11 +16,7 @@ description: Load when handling circular or self references in logos-cdi — saf
 ```python
 @safe_reference()
 def resolve(self, context, name='anonymous'):
-    factory = (
-        self._class_or_factory.get(context, name)
-        if isinstance(self._class_or_factory, AbstractReference)
-        else self._class_or_factory
-    )
+    factory = self._class_or_factory.get(context, name) if isinstance(self._class_or_factory, AbstractReference) else self._class_or_factory
     if isinstance(factory, type):
         if factory.__new__ is object.__new__:
             instance = object.__new__(factory)
