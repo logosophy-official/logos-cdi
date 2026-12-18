@@ -1,8 +1,13 @@
+import gc
+import weakref
+
 import pytest
 
+from logos_cdi.abstract import AbstractContext
 from logos_cdi.container import Container
-from logos_cdi.context import Context
-from logos_cdi.error import ResourceNotFoundException
+from logos_cdi.context import Context, ContextDecorator
+from logos_cdi.error import ContextExpiredError, ResourceNotFoundException
+from logos_cdi.references import CurrentContext
 from logos_cdi.resources import Parameter
 
 
@@ -111,3 +116,43 @@ class TestContextResources:
         other = Context(Container({}))
         resources = context_with_param.resources(other)
         assert 'name' in resources
+
+
+class TestContextDecorator:
+
+    def test_implements_context_contract(self):
+        decorator = ContextDecorator(Context(Container({})))
+        assert isinstance(decorator, AbstractContext)
+
+    def test_delegates_lookup_and_resources(self):
+        context = Context(Container({'name': Parameter('value')}))
+        decorator = ContextDecorator(context)
+        assert decorator.has('name') is True
+        assert decorator.get('name') == 'value'
+        assert decorator.resources() == context.resources()
+
+    def test_delegates_hierarchy(self):
+        parent = Context(Container({}))
+        context = parent.nested(Container({}))
+        child = context.nested(Container({}))
+        decorator = ContextDecorator(context)
+        assert decorator.parent() is parent
+        assert list(decorator.children()) == [child]
+        nested = decorator.nested(Container({}))
+        assert nested.parent() is context
+
+    def test_preserves_explicit_resolution_context(self):
+        context = Context(Container({'ctx': CurrentContext(weak=False)}))
+        other = Context(Container({}))
+        decorator = ContextDecorator(context)
+        assert decorator.get('ctx', other) is other
+
+    def test_does_not_keep_context_alive(self):
+        context = Context(Container({}))
+        context_ref = weakref.ref(context)
+        decorator = ContextDecorator(context)
+        del context
+        gc.collect()
+        assert context_ref() is None
+        with pytest.raises(ContextExpiredError, match='Context has expired'):
+            decorator.get('name')

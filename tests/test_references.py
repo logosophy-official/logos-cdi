@@ -2,7 +2,7 @@ import pytest
 
 from logos_cdi.abstract import AbstractContext
 from logos_cdi.container import Container
-from logos_cdi.context import Context
+from logos_cdi.context import Context, ContextDecorator
 from logos_cdi.error import ResourceNotFoundException
 from logos_cdi.references import (
     Class, Reference, CurrentContext, Decorated, Self, Method, Call, Group, Parent,
@@ -53,9 +53,16 @@ class TestReference:
 
 class TestCurrentContext:
 
-    def test_returns_context(self):
+    def test_returns_weak_decorator_by_default(self):
         context = Context(Container({}))
         ref = CurrentContext()
+        decorated = ref.get(context, 'test')
+        assert isinstance(decorated, ContextDecorator)
+        assert decorated is not context
+
+    def test_returns_context_when_weak_is_false(self):
+        context = Context(Container({}))
+        ref = CurrentContext(weak=False)
         assert ref.get(context, 'test') is context
 
 

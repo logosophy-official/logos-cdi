@@ -36,11 +36,14 @@ Container({
 # app.get('node').ref is app.get('node')  -> True (ciclo seguro)
 ```
 
-## CurrentContext — o próprio contexto
+## CurrentContext — decorator fraco do contexto
 
 ```python
-'ctx': CurrentContext()  # resolve para o context em que foi resolvido
+'ctx': CurrentContext()          # ContextDecorator fraco (padrão)
+'ctx': CurrentContext(weak=False) # contexto forte, com identidade preservada
 ```
+
+Por padrão, `CurrentContext()` retorna um `ContextDecorator` que implementa `AbstractContext` e delega `get`, `has`, `resources`, `nested`, `parent` e `children` para o contexto por referência fraca. O decorator não preserva identidade com o contexto original. Depois que o contexto é coletado, qualquer operação levanta `ContextExpiredError`. O chamador ainda pode obter e armazenar referências fortes retornadas pelo contexto delegado; o decorator evita apenas reter o alvo por si só. Como o padrão mudou, código que dependia de identidade forte deve usar explicitamente `CurrentContext(weak=False)`.
 
 ## Method — método/atributo de outro recurso
 

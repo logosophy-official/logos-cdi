@@ -80,10 +80,10 @@ print(app.get('parameter.foo'))    # 'foo'
 print(app.get('parameter.bar'))    # 'foo' (resolvido via referência)
 print(app.get('parameter.group'))  # {'foo': 'foo', 'bar': 'foo', 'group': {...}}
 print(app.get('application'))      # a própria Application
-print(app.get('context'))          # o contexto atual (CurrentContext)
+print(app.get('context'))          # ContextDecorator fraco para o contexto atual
 ```
 
-A `Application` registra por padrão os recursos `application` (ela mesma) e `context` (`CurrentContext()`, o próprio contexto).
+A `Application` registra por padrão os recursos `application` (ela mesma) e `context` (`CurrentContext()`). Por padrão, `CurrentContext()` injeta um `ContextDecorator` que delega para o contexto por meio de uma referência fraca. Use `CurrentContext(weak=False)` quando precisar da referência forte e da identidade do contexto original.
 
 O `parameter.group` inclui **auto referência circular**: `group['group'] is group`.
 
@@ -143,7 +143,7 @@ Application  (raiz; parent() devolve o contexto interno)
               └── Reference   → ponteiro para outro recurso:
                     ├── Class          → importa classe por path (ex: 'meu_modulo.MinhaClasse')
                     ├── Reference      → resolve outro recurso pelo nome
-                    ├── CurrentContext → retorna o próprio contexto
+                    ├── CurrentContext → retorna um decorator fraco do contexto (weak=False retorna o contexto forte)
                     ├── Self           → resolve o recurso atual no contexto
                     ├── Method         → retorna um método/atributo de outro recurso
                     ├── Call           → chama um método de outro recurso com parâmetros resolvidos
@@ -185,7 +185,9 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 |---|---|
 | `Class('modulo.Classe')` | Importa e retorna a classe dinamicamente. |
 | `Reference('nome')` | Resolve outro recurso pelo nome no contexto. |
-| `CurrentContext()` | Retorna o próprio contexto. |
+| `CurrentContext(weak=True)` | Retorna um `ContextDecorator` que delega para o contexto por referência fraca; é o padrão. |
+| `CurrentContext(weak=False)` | Retorna o próprio contexto com referência forte. |
+| `ContextDecorator(context)` | Implementa `AbstractContext`, delega todas as operações e levanta `ContextExpiredError` após a coleta do contexto. |
 | `Self()` | Resolve o recurso atual (`context.get(name)`). |
 | `Method('recurso', 'atributo')` | Resolve outro recurso e retorna um método/atributo dele via `getattr`. |
 | `Call('recurso', 'metodo', params)` | Chama o método de outro recurso com kwargs resolvidos via `Parameter` (suporta referências aninhadas). |
@@ -222,6 +224,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 | Classe | Quando ocorre |
 |---|---|
 | `ResourceNotFoundException` | `get()` chamado para um nome inexistente. Tem `.resource_name` e `.container`, este último com o contexto de resolução associado à falha. |
+| `ContextExpiredError` | Uma operação é chamada em um `ContextDecorator` cujo contexto já foi coletado. |
 | `CDIException` | Classe base das exceções do logos-cdi. |
 
 ## Testes
@@ -230,7 +233,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 uv run pytest -v
 ```
 
-184 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+191 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -239,16 +242,16 @@ src/logos_cdi/
 ├── __init__.py       # docstring do pacote
 ├── abstract.py       # ABCs: AbstractContainer, AbstractContext, AbstractResource, AbstractReference
 ├── container.py      # Container: armazena recursos por nome e resolve
-├── context.py        # Context: hierarquia parent/children com lookup recursivo
+├── context.py        # Context e ContextDecorator: hierarquia, lookup e referência fraca
 ├── application.py    # Application + AbstractModule: ponto de entrada e módulos
 ├── resources.py      # Parameter, Service, Singleton, ContextSingleton (com safe_reference)
 ├── references.py     # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Group
 ├── util.py           # safe_reference: decorator ciclo-seguro para geradores
 ├── builder.py        # ContextBuilder: interface fluente add_<recurso> + build() -> parent.nested(Container)
-├── error.py          # CDIException, ResourceNotFoundException
+├── error.py          # CDIException, ResourceNotFoundException, ContextExpiredError
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 184 testes unitários e de integração
+tests/                # 191 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

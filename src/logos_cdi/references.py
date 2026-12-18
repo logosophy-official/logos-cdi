@@ -1,5 +1,6 @@
 from typing import Any, Mapping, Optional
 from logos_cdi.abstract import AbstractReference, AbstractContext
+from logos_cdi.context import ContextDecorator
 from importlib import import_module
 from contextvars import ContextVar, copy_context
 from re import compile
@@ -28,8 +29,12 @@ class Reference(AbstractReference):
 
 class CurrentContext(AbstractReference):
 
+    def __init__(self, weak: bool = True):
+        super().__init__()
+        self.weak = weak
+
     def get(self, context: AbstractContext, name: str) -> Any:
-        return context
+        return ContextDecorator(context) if self.weak else context
 
 
 class Decorated(AbstractReference):
