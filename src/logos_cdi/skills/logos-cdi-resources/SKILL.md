@@ -62,7 +62,7 @@ Container({
 })
 ```
 
-- `Singleton` cacheia `self.instance` e resolve com a `Application` como contexto (`context.get('application')` se existir) — shadowing em contextos filhos é ignorado. Cada instância tem seu próprio lock; valores parciais são isolados na thread que resolve e `self.instance` só é publicado após a conclusão. Resoluções circulares entre singletons são suportadas apenas na mesma thread. Se a criação falhar, a instância parcial é descartada.
+- `Singleton` cacheia `self.instance` e resolve com a `Application` como contexto (`context.get('application')` se existir) — shadowing em contextos filhos é ignorado. Cada instância tem seu próprio `RLock`, usado inclusive nas leituras; a reentrância na mesma thread expõe parciais para ciclos, enquanto outras threads aguardam a conclusão. Resoluções circulares entre singletons são suportadas apenas na mesma thread. Se a criação falhar, a instância parcial é descartada.
 - `ContextSingleton` cacheia em `WeakKeyDictionary` chaveado pelo contexto da resolução — cada contexto recebe a própria instância, respeitando shadowing (diferente do `Singleton`). Thread-safe e ciclo-seguro para classes com `object.__new__`. Se a criação falhar, a entrada do contexto é removida.
 - Ambos estendem `Service`: `class_or_factory` e `parameters` seguem a mesma semântica do `Service`.
 - No `ContextBuilder`: `add_singleton(...)` e `add_context_singleton(...)`.

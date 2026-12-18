@@ -1,5 +1,5 @@
 from typing import Any, Callable, Mapping, Union
-from threading import Lock, local
+from threading import Lock, RLock
 from types import GeneratorType
 from weakref import WeakKeyDictionary
 from logos_cdi.abstract import AbstractResource, AbstractContext, AbstractReference
@@ -67,27 +67,18 @@ class Singleton(Service):
     def __init__(self, class_or_factory, parameters):
         super().__init__(class_or_factory, parameters)
         self.instance = None
-        self.lock = Lock()
-        self._partial = local()
+        self.lock = RLock()
 
     def resolve(self, context, name='anonymous'):
-        partial = getattr(self._partial, 'instance', None)
-        if partial is not None:
-            return partial
-        if self.instance is not None:
-            return self.instance
         with self.lock:
             if self.instance is None:
                 application = context.get('application') if context.has('application') else context
                 try:
                     for instance in Service.resolve.__wrapped__(self, application, name):
-                        self._partial.instance = instance
-                    self.instance = self._partial.instance
+                        self.instance = instance
                 except BaseException:
                     self.instance = None
                     raise
-                finally:
-                    self._partial.instance = None
             return self.instance
 
 
