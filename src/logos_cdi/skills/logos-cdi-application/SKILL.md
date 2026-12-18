@@ -27,7 +27,7 @@ print(app.get('parameter.foo'))  # 'foo'
 - O padrão recomendado é usar `ContextBuilder` no `define_context`: `ContextBuilder(context).add_<recurso>(...).build()` dá um `nested` no context pai com um `Container` dos recursos (interface fluente: `add_parameter`, `add_service`, `add_singleton`, `add_class`, `add_reference`, `add_method`, `add_call`, `add_decorated`, `add_group`, genérico `add(name, resource)`).
 - Forma explícita equivalente: `return context.nested(Container({'parameter.foo': Parameter('foo')}))`.
 
-- `Application(modules=[...])` cria internamente um `Context(Container({'application': Parameter(self)}))` — ou seja, **sempre existe o recurso `'application'`** apontando para a própria Application.
+- `Application(modules=[...])` cria internamente um `Context(Container({'application': Parameter(self), 'context': CurrentContext()}))` — ou seja, **sempre existe o recurso `'application'`** apontando para a própria Application e **o recurso `'context'`**, que por padrão retorna um `ContextDecorator` fraco. Use `CurrentContext(weak=False)` em registros próprios quando precisar da referência forte.
 - Depois aplica `define_context` de cada módulo em sequência. **Módulos posteriores têm prioridade (shadowing)**: se dois definem o mesmo nome, vale o do último.
 
 ## Hierarquia de contextos

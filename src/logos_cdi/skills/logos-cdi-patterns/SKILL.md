@@ -32,7 +32,7 @@ except ResourceNotFoundException as e:
 ## Projeto (build/test/publish)
 
 - Gerenciado com **uv**; Python `>=3.14`; sem dependências de runtime.
-- Testes: `uv run pytest -q` (184 testes; adicione testes em `tests/test_<modulo>.py` para cada mudança).
+- Testes: `uv run pytest -q` (191 testes; adicione testes em `tests/test_<modulo>.py` para cada mudança).
 - Build só de wheel: `uv build --wheel --out-dir dist`.
 - Publish no **Gemfury privado** da conta `logosophy` (`pypi.fury.io/logosophy/`): no CI via `fury push` com `FURY_TOKEN`; local com `fury push dist/*`. O índice `fury` está no `pyproject.toml` (`explicit = true`).
 - Release: bump em `version`, tag `vX.Y.Z`, push — a tag dispara o publish automático no GitHub Actions.

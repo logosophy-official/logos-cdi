@@ -5,6 +5,7 @@ import pytest
 from logos_cdi.abstract import AbstractContext
 from logos_cdi.application import Application, AbstractModule
 from logos_cdi.container import Container
+from logos_cdi.context import ContextDecorator
 from logos_cdi.error import ResourceNotFoundException
 from logos_cdi.resources import Parameter
 
@@ -32,7 +33,9 @@ class TestApplicationInit:
 
     def test_context_resource_resolves_given_context(self, app):
         child = app.nested(Container({}))
-        assert child.get('context', child) is child
+        context = child.get('context', child)
+        assert isinstance(context, ContextDecorator)
+        assert context.get('application') is app
 
     def test_parent_returns_internal_context(self, app):
         internal = app.parent()
@@ -125,7 +128,9 @@ class TestApplicationParent:
         while current.parent() is not None:
             current = current.parent()
         assert current.get('application') is app
-        assert current.get('context') is current
+        context = current.get('context')
+        assert isinstance(context, ContextDecorator)
+        assert context.get('application') is app
 
     def test_bare_context_parent_is_none(self, empty_context):
         assert empty_context.parent() is None

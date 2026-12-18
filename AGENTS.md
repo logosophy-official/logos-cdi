@@ -16,13 +16,13 @@ Biblioteca pura de CDI (Contexts and Dependency Injection) hierárquico para Pyt
 src/logos_cdi/
 ├── abstract.py      # ABCs: AbstractContainer, AbstractContext, AbstractResource, AbstractReference
 ├── container.py     # Container: mapeia nome -> AbstractResource
-├── context.py       # Context: hierarquia parent/children, lookup sobe na árvore
+├── context.py       # Context e ContextDecorator: hierarquia, lookup e referência fraca
 ├── application.py   # Application + AbstractModule (ponto de entrada, encadeia módulos)
 ├── resources.py     # Parameter (valor literal, resolve aninhados), Service (instancia classe/factory), Singleton (cache na Application), ContextSingleton (cache por contexto, resolve com o contexto corrente)
 ├── references.py    # Class, Reference, CurrentContext, Self, Method, Call, Decorated, Parent, Group
 ├── util.py          # safe_reference(): decorator ciclo-seguro para geradores
 ├── builder.py       # ContextBuilder: interface fluente add_<recurso> + build() -> parent.nested(Container)
-├── error.py         # CDIException, ResourceNotFoundException
+├── error.py         # CDIException, ResourceNotFoundException, ContextExpiredError
 └── skills/          # SKILL.md empacotados no wheel (dados sob o module root; uv_build não tem wheel-include)
     └── <slug>/SKILL.md
 tests/               # um test_<modulo>.py por módulo + conftest.py com fixtures
@@ -37,7 +37,8 @@ tests/               # um test_<modulo>.py por módulo + conftest.py com fixture
 - Recursos implementam `resolve(context, name='anonymous')`; referências implementam `get(context, name)` e herdam `resolve` que delega a `get`.
 - Módulos usam o `ContextBuilder` no `define_context`: `ContextBuilder(context).add_<recurso>(...).build()` (interface fluente; `build()` dá um `nested` no context pai com um `Container`).
 - Nomes de recursos usan notação com ponto (`parameter.foo`); `Group` casa nomes com regex e expõe o grupo nomeado `(?P<name>...)`.
-- Erros em `error.py`: `CDIException(message, container)` guarda `.container`; `ResourceNotFoundException(resource_name, container)` guarda `.resource_name`.
+- Erros em `error.py`: `CDIException(message, container)` guarda `.container`; `ResourceNotFoundException(resource_name, container)` guarda `.resource_name`; `ContextExpiredError` sinaliza acesso a um `ContextDecorator` cujo alvo foi coletado.
+- `CurrentContext(weak=True)` é o padrão e retorna um `ContextDecorator` fraco; `CurrentContext(weak=False)` retorna o contexto forte.
 - `Service` aceita classe/factory direta, path string ou referência. Classes com `object.__new__` são expostas antes do `__init__` para suportar ciclos; classes com `__new__` próprio usam a construção normal. Factories podem retornar valores diretamente ou ser geradoras — a resolução é sempre decorada com `@safe_reference()`.
 - `safe_reference()` usa `WeakKeyDictionary` + `ContextVar`; o valor retornado é o último `yield`.
 - Tipagem com `typing` (`Any`, `Mapping`, `Optional`, `Iterable`, `Type`, `Union`). Checagem de erro curta pode ir na mesma linha (`if resource is None: raise ...`).
@@ -47,7 +48,7 @@ tests/               # um test_<modulo>.py por módulo + conftest.py com fixture
 
 - pytest com classes `TestX` e métodos `test_*`; um arquivo `tests/test_<modulo>.py` por módulo.
 - Fixtures compartilhadas em `tests/conftest.py` (`app`, `empty_context`, `context_with_param`).
-- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 184 testes).
+- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 191 testes).
 
 ## CI e publish (GitHub Actions)
 

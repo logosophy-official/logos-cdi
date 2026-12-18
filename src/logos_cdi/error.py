@@ -8,6 +8,10 @@ class CDIException(Exception):
         self.container = container
 
 
+class ContextExpiredError(RuntimeError):
+    pass
+
+
 class ResourceNotFoundException(CDIException):
 
     def __init__(self, resource_name: str, container: AbstractContainer) -> None:

@@ -1,11 +1,14 @@
 from threading import Barrier, Event, Thread
 
+import gc
+import weakref
+
 import pytest
 
 from logos_cdi.abstract import AbstractReference
 from logos_cdi.container import Container
-from logos_cdi.context import Context
-from logos_cdi.references import Reference, Self
+from logos_cdi.context import Context, ContextDecorator
+from logos_cdi.references import CurrentContext, Reference, Self
 from logos_cdi.resources import Parameter, Service, Singleton, ContextSingleton
 
 
@@ -442,14 +445,16 @@ class TestSingleton:
         class Mod(AbstractModule):
             def define_context(self, context: AbstractContext) -> AbstractContext:
                 return context.nested(Container({
+                    'origin': Parameter('app-value'),
                     's': Singleton('tests.test_resources.ContextHolder', {'ctx': CurrentContext()}),
                 }))
 
         app = Application(modules=[Mod()])
-        child = app.nested(Container({'local': Parameter('child-only')}))
+        child = app.nested(Container({'origin': Parameter('child-value')}))
         s = child.get('s')
         assert isinstance(s, ContextHolder)
-        assert s.ctx is app  # Application como contexto, não o child
+        assert isinstance(s.ctx, ContextDecorator)
+        assert s.ctx.get('origin') == 'app-value'
 
     def test_singleton_ignores_child_shadowing(self):
         """Parâmetros do Singleton resolvem no nível da Application, ignorando shadowing do filho."""
@@ -567,3 +572,18 @@ class TestContextSingleton:
             with pytest.raises(ValueError, match='boom'):
                 context.get('s')
         assert FailingService.attempts == 2
+
+    def test_current_context_decorator_allows_context_collection(self):
+        resource = ContextSingleton(ContextHolder, {'ctx': CurrentContext()})
+        root = Context(Container({'holder': resource}))
+        child = root.nested(Container({}))
+        holder = child.get('holder')
+        child_ref = weakref.ref(child)
+
+        assert isinstance(holder.ctx, ContextDecorator)
+        del holder
+        del child
+        gc.collect()
+
+        assert child_ref() is None
+        assert len(resource.cache) == 0
