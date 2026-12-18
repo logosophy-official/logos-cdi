@@ -22,7 +22,7 @@ pip install logos-cdi \
 # name = "fury"
 # url = "https://pypi.fury.io/logosophy/"
 # explicit = true
-uv add logos-cdi==0.9.0
+uv add logos-cdi==0.9.1
 ```
 
 O `<api-token>` é o token da conta em Settings > Tokens no painel do Gemfury.
@@ -103,7 +103,7 @@ class Node:
 
 O `Service` aceita uma classe ou factory direta, um path string ou uma `AbstractReference`. Para classes que usam `object.__new__`, ele cria a instância, a expõe via `yield` antes de chamar `__init__` e só então injeta os parâmetros. Isso permite que `Self()` (ou referências circulares entre serviços) recebam a instância parcial durante a resolução. Classes com `__new__` customizado — incluindo vários tipos built-in — usam a construção normal `factory(**parameters)`, preservando `__new__` e `__init__`; nesse caminho não há instância parcial para quebrar ciclos.
 
-Factories recebem uma callable lazy que resolve os parâmetros sob demanda. Uma factory comum tem seu retorno usado como resultado; uma factory geradora é consumida e o último `yield` é retornado, permitindo expor valores parciais durante ciclos.
+Factories recebem uma callable lazy que resolve os parâmetros sob demanda. Uma factory comum tem seu retorno usado como resultado; uma factory geradora é consumida e o último `yield` é retornado, permitindo expor valores parciais durante ciclos. Um resultado final `None` é inválido e levanta `ValueError`.
 
 ### Singleton
 
@@ -114,7 +114,7 @@ from logos_cdi.resources import Singleton
 # app.get('db') is app.get('db')  →  True (mesma instância sempre)
 ```
 
-O `Singleton` estende `Service` com cache: a primeira resolução bem-sucedida cria a instância e as chamadas seguintes retornam o mesmo objeto. É thread-safe (double-checked locking com `threading.Lock`). Para classes com `object.__new__`, a instância parcial fica disponível durante a criação para quebrar ciclos (`Self()` ou referências circulares entre singletons). Se a resolução falhar, o cache é limpo e a próxima chamada tentará criar a instância novamente.
+O `Singleton` estende `Service` com cache: a primeira resolução bem-sucedida cria a instância e as chamadas seguintes retornam o mesmo objeto. Cada instância possui um `RLock` próprio, e todas as leituras passam por ele. A reentrância na mesma thread permite expor valores parciais para quebrar ciclos (`Self()` ou referências circulares entre singletons), enquanto outras threads aguardam a conclusão. Resoluções circulares entre singletons são suportadas apenas na mesma thread. Se a resolução falhar, o cache é limpo e a próxima chamada tentará criar a instância novamente.
 
 A resolução da classe e dos parâmetros usa sempre a `Application` como contexto (`context.get('application')`), não o contexto corrente: um singleton sempre enxerga os recursos do nível da aplicação, mesmo quando resolvido a partir de um contexto aninhado (shadowing em filhos é ignorado). Em árvores de contextos sem `Application`, o contexto corrente é usado.
 
@@ -176,7 +176,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 |---|---|
 | `Parameter(value)` | Valor literal. Resolve recursivamente `AbstractReference` e `AbstractResource` aninhados em dicts/listas. |
 | `Service(class_or_factory, parameters)` | Instancia uma classe/factory direta, por path string ou `Reference`, com parâmetros resolvidos. Classes com `object.__new__` expõem a instância parcial para ciclos; classes com `__new__` customizado usam a construção normal. Factories comuns retornam o valor diretamente e geradoras são consumidas. |
-| `Singleton(class_or_factory, parameters)` | Como `Service`, mas cacheia a instância: `resolve()` retorna sempre o mesmo objeto após uma criação bem-sucedida. Thread-safe (double-checked locking) e ciclo-seguro para classes com `object.__new__`. Resolve com a `Application` como contexto. Se a criação falhar, o cache é descartado. |
+| `Singleton(class_or_factory, parameters)` | Como `Service`, mas cacheia a instância: `resolve()` retorna sempre o mesmo objeto após uma criação bem-sucedida. `RLock` por instância, inclusive nas leituras; resoluções circulares suportadas apenas na mesma thread. Resolve com a `Application` como contexto. Se a criação falhar, o cache é descartado. |
 | `ContextSingleton(class_or_factory, parameters)` | Como `Service`, mas cacheia **uma instância por contexto**: `WeakKeyDictionary` chaveado pelo contexto da resolução. Resolve com o contexto corrente (respeita shadowing; ignora a `Application`). Thread-safe e ciclo-seguro para classes com `object.__new__`. Se a criação falhar, a entrada do contexto é removida. |
 
 ### References
@@ -230,7 +230,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 uv run pytest -v
 ```
 
-176 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+184 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -248,7 +248,7 @@ src/logos_cdi/
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 176 testes unitários e de integração
+tests/                # 184 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel

@@ -47,6 +47,23 @@ class TestContextHas:
         child = context_with_param.nested(Container({}))
         assert child.has('name') is True
 
+    def test_has_in_parent_preserves_resolution_context(self):
+        class RecordingContainer(Container):
+            def __init__(self, resources):
+                super().__init__(resources)
+                self.contexts = []
+
+            def has(self, name, context):
+                self.contexts.append(context)
+                return super().has(name, context)
+
+        parent_container = RecordingContainer({'name': Parameter('test')})
+        parent = Context(parent_container)
+        child = parent.nested(Container({}))
+
+        assert child.has('name') is True
+        assert parent_container.contexts[-1] is child
+
     def test_has_not_in_parent_or_self(self, context_with_param):
         child = context_with_param.nested(Container({}))
         assert child.has('nonexistent') is False

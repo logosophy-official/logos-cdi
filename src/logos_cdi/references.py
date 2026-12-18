@@ -72,7 +72,7 @@ class Call(Method):
 
     def __init__(self, resource_name: str, method_name: str, parameters: Optional[Mapping[str, Any]]):
         super().__init__(resource_name, method_name)
-        self.parameters = parameters
+        self.parameters = {} if parameters is None else parameters
     
     def get(self, context, name):
         method = super().get(context, name)
@@ -111,4 +111,4 @@ class Group(AbstractReference):
 
     def get(self, context: AbstractContext, name: str) -> Any:
         group = self._get(context, name)
-        return group if self.lazy else copy_context().run(self._resolve, group, context, name)
+        return dict(group) if self.lazy else copy_context().run(self._resolve, group, context, name)

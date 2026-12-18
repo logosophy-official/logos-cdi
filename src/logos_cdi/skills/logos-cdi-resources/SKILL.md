@@ -45,6 +45,7 @@ Container({
 - Se `class_or_factory` resolve para uma **classe** que usa `object.__new__`: a instância é criada com `object.__new__`, exposta via `yield` **antes** de `__init__`, e só então os parâmetros são injetados. Isso permite ciclos (ver skill `logos-cdi-circular-references`).
 - Classes com `__new__` customizado, incluindo vários built-ins, usam a construção normal `factory(**parameters)`. `__new__` e `__init__` preservam sua semântica, mas não há instância parcial para referências circulares.
 - Factories recebem uma thunk lazy. Factories comuns retornam o resultado diretamente; factories geradoras são consumidas e o último `yield` é retornado.
+- Um resultado final `None` é inválido e levanta `ValueError`.
 - `class_or_factory` pode ser uma classe/factory direta, string de path (`'modulo.Classe'`) ou uma `AbstractReference` (ex: `Class('modulo.Classe')`).
 - `parameters` é um mapping nome -> valor; valores podem ser `Parameter`, `Reference`, etc. (resolvidos via `Parameter` internamente).
 
@@ -61,7 +62,7 @@ Container({
 })
 ```
 
-- `Singleton` cacheia `self.instance` e resolve com a `Application` como contexto (`context.get('application')` se existir) — shadowing em contextos filhos é ignorado. Thread-safe (double-checked locking com `threading.Lock`). Se a criação falhar, a instância parcial é removida do cache.
+- `Singleton` cacheia `self.instance` e resolve com a `Application` como contexto (`context.get('application')` se existir) — shadowing em contextos filhos é ignorado. Cada instância tem seu próprio `RLock`, usado inclusive nas leituras; a reentrância na mesma thread expõe parciais para ciclos, enquanto outras threads aguardam a conclusão. Resoluções circulares entre singletons são suportadas apenas na mesma thread. Se a criação falhar, a instância parcial é descartada.
 - `ContextSingleton` cacheia em `WeakKeyDictionary` chaveado pelo contexto da resolução — cada contexto recebe a própria instância, respeitando shadowing (diferente do `Singleton`). Thread-safe e ciclo-seguro para classes com `object.__new__`. Se a criação falhar, a entrada do contexto é removida.
 - Ambos estendem `Service`: `class_or_factory` e `parameters` seguem a mesma semântica do `Service`.
 - No `ContextBuilder`: `add_singleton(...)` e `add_context_singleton(...)`.
