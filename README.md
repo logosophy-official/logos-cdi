@@ -114,7 +114,7 @@ from logos_cdi.resources import Singleton
 # app.get('db') is app.get('db')  →  True (mesma instância sempre)
 ```
 
-O `Singleton` estende `Service` com cache: a primeira resolução bem-sucedida cria a instância e as chamadas seguintes retornam o mesmo objeto. É thread-safe (double-checked locking com `threading.Lock`). Para classes com `object.__new__`, a instância parcial fica disponível durante a criação para quebrar ciclos (`Self()` ou referências circulares entre singletons). Se a resolução falhar, o cache é limpo e a próxima chamada tentará criar a instância novamente.
+O `Singleton` estende `Service` com cache: a primeira resolução bem-sucedida cria a instância e as chamadas seguintes retornam o mesmo objeto. É thread-safe (double-checked locking com `threading.Lock`). Para classes com `object.__new__`, a instância parcial fica disponível durante a criação para quebrar ciclos (`Self()` ou referências circulares entre singletons). Se a resolução falhar, o cache é limpo e a próxima chamada tentará criar a instância novamente. Um resultado `None` é inválido e levanta `ValueError`; nesse caso, nenhuma instância é cacheada.
 
 A resolução da classe e dos parâmetros usa sempre a `Application` como contexto (`context.get('application')`), não o contexto corrente: um singleton sempre enxerga os recursos do nível da aplicação, mesmo quando resolvido a partir de um contexto aninhado (shadowing em filhos é ignorado). Em árvores de contextos sem `Application`, o contexto corrente é usado.
 

@@ -282,7 +282,7 @@ class TestSingleton:
         }))
         assert context.get('s') is context.get('s')
 
-    def test_caches_none_result(self):
+    def test_none_result_raises(self):
         calls = 0
 
         def factory(lazy):
@@ -292,9 +292,10 @@ class TestSingleton:
 
         context = Context(Container({'s': Singleton(factory, {})}))
 
-        assert context.get('s') is None
-        assert context.get('s') is None
-        assert calls == 1
+        for _ in range(2):
+            with pytest.raises(ValueError, match='Singleton resolution returned None'):
+                context.get('s')
+        assert calls == 2
 
     def test_instance_has_resolved_parameters(self):
         context = Context(Container({

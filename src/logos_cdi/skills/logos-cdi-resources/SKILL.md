@@ -61,7 +61,7 @@ Container({
 })
 ```
 
-- `Singleton` cacheia `self.instance` e resolve com a `Application` como contexto (`context.get('application')` se existir) — shadowing em contextos filhos é ignorado. Thread-safe (double-checked locking com `threading.Lock`). Se a criação falhar, a instância parcial é removida do cache.
+- `Singleton` cacheia `self.instance` e resolve com a `Application` como contexto (`context.get('application')` se existir) — shadowing em contextos filhos é ignorado. Thread-safe (double-checked locking com `threading.Lock`). Se a criação falhar, a instância parcial é removida do cache. Um resultado `None` é inválido e levanta `ValueError`.
 - `ContextSingleton` cacheia em `WeakKeyDictionary` chaveado pelo contexto da resolução — cada contexto recebe a própria instância, respeitando shadowing (diferente do `Singleton`). Thread-safe e ciclo-seguro para classes com `object.__new__`. Se a criação falhar, a entrada do contexto é removida.
 - Ambos estendem `Service`: `class_or_factory` e `parameters` seguem a mesma semântica do `Service`.
 - No `ContextBuilder`: `add_singleton(...)` e `add_context_singleton(...)`.
