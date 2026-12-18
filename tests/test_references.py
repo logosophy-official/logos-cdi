@@ -149,6 +149,13 @@ class TestCall:
         ref = Call('greeter', 'hello', {})
         assert ref.get(context, 'test') == 'hello!'
 
+    def test_calls_method_with_none_parameters(self):
+        context = Context(Container({
+            'greeter': Parameter(Greeter()),
+        }))
+        ref = Call('greeter', 'hello', None)
+        assert ref.get(context, 'test') == 'hello!'
+
     def test_resolves_reference_parameters(self):
         context = Context(Container({
             'greeter': Parameter(Greeter()),
@@ -214,6 +221,19 @@ class TestGroup:
         result = group.get(context, 'test')
         assert 'host' in result
         assert isinstance(result['host'], Reference)
+
+    def test_group_lazy_result_does_not_expose_cache(self):
+        context = Context(Container({
+            'app.host': Parameter('localhost'),
+        }))
+        group = Group(r'app\.(?P<name>.*)', lazy=True)
+        first = group.get(context, 'test')
+        first.clear()
+
+        second = group.get(context, 'test')
+
+        assert first is not second
+        assert set(second) == {'host'}
 
     def test_group_includes_parent_resources(self):
         parent = Context(Container({

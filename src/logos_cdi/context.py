@@ -26,7 +26,7 @@ class Context(AbstractContext):
         return [child for child in self._children]
 
     def has(self, name: str, context: Optional[AbstractContext] = None) -> bool:
-        return self._container.has(name, context or self) or self._parent is not None and self._parent.has(name, context)
+        return self._container.has(name, context or self) or self._parent is not None and self._parent.has(name, context or self)
 
     def get(self, name: str, context: Optional[AbstractContext] = None) -> Any:
         if self._container.has(name, context or self):

@@ -282,6 +282,20 @@ class TestSingleton:
         }))
         assert context.get('s') is context.get('s')
 
+    def test_caches_none_result(self):
+        calls = 0
+
+        def factory(lazy):
+            nonlocal calls
+            calls += 1
+            return None
+
+        context = Context(Container({'s': Singleton(factory, {})}))
+
+        assert context.get('s') is None
+        assert context.get('s') is None
+        assert calls == 1
+
     def test_instance_has_resolved_parameters(self):
         context = Context(Container({
             's': Singleton('tests.test_resources.SampleService', {'name': Parameter('cached'), 'count': Parameter(7)}),

@@ -59,18 +59,21 @@ class Singleton(Service):
     def __init__(self, class_or_factory, parameters):
         super().__init__(class_or_factory, parameters)
         self.instance = None
+        self._initialized = False
         self.lock = Lock()
 
     def resolve(self, context, name='anonymous'):
-        if self.instance is None:
+        if not self._initialized:
             with self.lock:
-                if self.instance is None:
+                if not self._initialized:
                     application = context.get('application') if context.has('application') else context
                     try:
                         for instance in Service.resolve.__wrapped__(self, application, name):
                             self.instance = instance
+                            self._initialized = True
                     except BaseException:
                         self.instance = None
+                        self._initialized = False
                         raise
         return self.instance
 
