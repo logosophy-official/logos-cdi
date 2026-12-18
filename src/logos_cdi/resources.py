@@ -1,13 +1,10 @@
 from typing import Any, Callable, Mapping, Union
-from threading import Lock, RLock, local
+from threading import Lock, local
 from types import GeneratorType
 from weakref import WeakKeyDictionary
 from logos_cdi.abstract import AbstractResource, AbstractContext, AbstractReference
 from logos_cdi.references import Class
 from logos_cdi.util import safe_reference
-
-_singleton_resolution_lock = RLock()
-
 
 class Parameter(AbstractResource):
 
@@ -70,7 +67,7 @@ class Singleton(Service):
     def __init__(self, class_or_factory, parameters):
         super().__init__(class_or_factory, parameters)
         self.instance = None
-        self.lock = _singleton_resolution_lock
+        self.lock = Lock()
         self._partial = local()
 
     def resolve(self, context, name='anonymous'):

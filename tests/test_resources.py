@@ -1,4 +1,4 @@
-from threading import Event, Thread
+from threading import Barrier, Event, Thread
 
 import pytest
 
@@ -393,6 +393,35 @@ class TestSingleton:
         assert second_returned.is_set()
         assert len(results) == 2
         assert results[0] is results[1]
+
+    def test_independent_singletons_resolve_concurrently(self):
+        barrier = Barrier(2)
+        results = []
+        errors = []
+
+        class IndependentService:
+            def __init__(self):
+                barrier.wait(2)
+
+        context = Context(Container({
+            'a': Singleton(IndependentService, {}),
+            'b': Singleton(IndependentService, {}),
+        }))
+
+        def resolve(name):
+            try:
+                results.append(context.get(name))
+            except Exception as exc:
+                errors.append(exc)
+
+        threads = [Thread(target=resolve, args=(name,), daemon=True) for name in ('a', 'b')]
+        for thread in threads: thread.start()
+        for thread in threads: thread.join(2)
+
+        assert all(not thread.is_alive() for thread in threads)
+        assert not errors
+        assert len(results) == 2
+        assert results[0] is not results[1]
 
     def test_init_failure_does_not_cache_partial_instance(self):
         FailingService.attempts = 0

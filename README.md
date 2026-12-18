@@ -114,7 +114,7 @@ from logos_cdi.resources import Singleton
 # app.get('db') is app.get('db')  →  True (mesma instância sempre)
 ```
 
-O `Singleton` estende `Service` com cache: a primeira resolução bem-sucedida cria a instância e as chamadas seguintes retornam o mesmo objeto. A criação é serializada por um `RLock` compartilhado; valores parciais ficam disponíveis somente na thread que executa a resolução para quebrar ciclos (`Self()` ou referências circulares entre singletons), enquanto outras threads aguardam a instância final. Se a resolução falhar, o cache é limpo e a próxima chamada tentará criar a instância novamente.
+O `Singleton` estende `Service` com cache: a primeira resolução bem-sucedida cria a instância e as chamadas seguintes retornam o mesmo objeto. A criação de cada instância é sincronizada por um lock próprio; valores parciais ficam disponíveis somente na thread que executa a resolução para quebrar ciclos (`Self()` ou referências circulares entre singletons), enquanto outras threads aguardam a instância final. Resoluções circulares entre singletons são suportadas apenas na mesma thread. Se a resolução falhar, o cache é limpo e a próxima chamada tentará criar a instância novamente.
 
 A resolução da classe e dos parâmetros usa sempre a `Application` como contexto (`context.get('application')`), não o contexto corrente: um singleton sempre enxerga os recursos do nível da aplicação, mesmo quando resolvido a partir de um contexto aninhado (shadowing em filhos é ignorado). Em árvores de contextos sem `Application`, o contexto corrente é usado.
 
@@ -176,7 +176,7 @@ child.get('db.port')   # 5432         (encontrou no próprio container)
 |---|---|
 | `Parameter(value)` | Valor literal. Resolve recursivamente `AbstractReference` e `AbstractResource` aninhados em dicts/listas. |
 | `Service(class_or_factory, parameters)` | Instancia uma classe/factory direta, por path string ou `Reference`, com parâmetros resolvidos. Classes com `object.__new__` expõem a instância parcial para ciclos; classes com `__new__` customizado usam a construção normal. Factories comuns retornam o valor diretamente e geradoras são consumidas. |
-| `Singleton(class_or_factory, parameters)` | Como `Service`, mas cacheia a instância: `resolve()` retorna sempre o mesmo objeto após uma criação bem-sucedida. Criação sincronizada, valores parciais isolados por thread e ciclo-seguro para classes com `object.__new__`. Resolve com a `Application` como contexto. Se a criação falhar, o cache é descartado. |
+| `Singleton(class_or_factory, parameters)` | Como `Service`, mas cacheia a instância: `resolve()` retorna sempre o mesmo objeto após uma criação bem-sucedida. Lock por instância e valores parciais isolados por thread; resoluções circulares suportadas apenas na mesma thread. Resolve com a `Application` como contexto. Se a criação falhar, o cache é descartado. |
 | `ContextSingleton(class_or_factory, parameters)` | Como `Service`, mas cacheia **uma instância por contexto**: `WeakKeyDictionary` chaveado pelo contexto da resolução. Resolve com o contexto corrente (respeita shadowing; ignora a `Application`). Thread-safe e ciclo-seguro para classes com `object.__new__`. Se a criação falhar, a entrada do contexto é removida. |
 
 ### References
@@ -230,7 +230,7 @@ child.get('db.host')  # 'localhost' (e o parent continua visível)
 uv run pytest -v
 ```
 
-183 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
+184 testes cobrindo todos os módulos: container, context, application, builder, resources (incl. `Singleton`), references (incl. `Method` e `Call`), util (`safe_reference`), errors e integração.
 
 ## Estrutura do projeto
 
@@ -248,7 +248,7 @@ src/logos_cdi/
 ├── error.py          # CDIException, ResourceNotFoundException
 └── skills/           # SKILL.md empacotados no wheel (dados do módulo), lidos via importlib.resources
     └── <slug>/SKILL.md
-tests/                # 183 testes unitários e de integração
+tests/                # 184 testes unitários e de integração
 ```
 
 ## Skills empacotadas no wheel
