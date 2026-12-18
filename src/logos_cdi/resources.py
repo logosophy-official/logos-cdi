@@ -1,10 +1,13 @@
 from typing import Any, Callable, Mapping, Union
-from threading import Lock
+from threading import Lock, RLock, local
 from types import GeneratorType
 from weakref import WeakKeyDictionary
 from logos_cdi.abstract import AbstractResource, AbstractContext, AbstractReference
 from logos_cdi.references import Class
 from logos_cdi.util import safe_reference
+
+_singleton_resolution_lock = RLock()
+
 
 class Parameter(AbstractResource):
 
@@ -36,6 +39,14 @@ class Service(AbstractResource):
 
     @safe_reference()
     def resolve(self, context: AbstractContext, name: str = 'anonymous') -> Any:
+        last_value = None
+        for value in self._resolve(context, name):
+            last_value = value
+            yield value
+        if last_value is None:
+            raise ValueError('Service resolution returned None')
+
+    def _resolve(self, context: AbstractContext, name: str = 'anonymous') -> Any:
         factory = self._class_or_factory.get(context, name) if isinstance(self._class_or_factory, AbstractReference) else self._class_or_factory
         if isinstance(factory, type):
             if factory.__new__ is object.__new__:
@@ -59,22 +70,28 @@ class Singleton(Service):
     def __init__(self, class_or_factory, parameters):
         super().__init__(class_or_factory, parameters)
         self.instance = None
-        self.lock = Lock()
+        self.lock = _singleton_resolution_lock
+        self._partial = local()
 
     def resolve(self, context, name='anonymous'):
-        if self.instance is None:
-            with self.lock:
-                if self.instance is None:
-                    application = context.get('application') if context.has('application') else context
-                    try:
-                        for instance in Service.resolve.__wrapped__(self, application, name):
-                            self.instance = instance
-                        if self.instance is None:
-                            raise ValueError('Singleton resolution returned None')
-                    except BaseException:
-                        self.instance = None
-                        raise
-        return self.instance
+        partial = getattr(self._partial, 'instance', None)
+        if partial is not None:
+            return partial
+        if self.instance is not None:
+            return self.instance
+        with self.lock:
+            if self.instance is None:
+                application = context.get('application') if context.has('application') else context
+                try:
+                    for instance in Service.resolve.__wrapped__(self, application, name):
+                        self._partial.instance = instance
+                    self.instance = self._partial.instance
+                except BaseException:
+                    self.instance = None
+                    raise
+                finally:
+                    self._partial.instance = None
+            return self.instance
 
 
 class ContextSingleton(Service):

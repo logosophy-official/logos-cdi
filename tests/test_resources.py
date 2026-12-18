@@ -1,3 +1,5 @@
+from threading import Event, Thread
+
 import pytest
 
 from logos_cdi.abstract import AbstractReference
@@ -251,6 +253,11 @@ class TestServiceFactory:
         service = Service(lambda resolve_params: resolve_params()['name'].upper(), {'name': Parameter('hello')})
         assert service.resolve(Context(Container({}))) == 'HELLO'
 
+    def test_none_result_raises(self):
+        service = Service(lambda resolve_params: None, {})
+        with pytest.raises(ValueError, match='Service resolution returned None'):
+            service.resolve(Context(Container({})))
+
 
 class TestServiceMutualReference:
 
@@ -293,7 +300,7 @@ class TestSingleton:
         context = Context(Container({'s': Singleton(factory, {})}))
 
         for _ in range(2):
-            with pytest.raises(ValueError, match='Singleton resolution returned None'):
+            with pytest.raises(ValueError, match='Service resolution returned None'):
                 context.get('s')
         assert calls == 2
 
@@ -334,17 +341,58 @@ class TestSingleton:
         assert context.get('b') is a.b
 
     def test_thread_safety(self):
-        import threading
         context = Context(Container({
             's': Singleton('tests.test_resources.SampleService', {'name': Parameter('t')}),
         }))
         results = []
         def worker():
             results.append(context.get('s'))
-        threads = [threading.Thread(target=worker) for _ in range(20)]
+        threads = [Thread(target=worker) for _ in range(20)]
         for t in threads: t.start()
         for t in threads: t.join()
         assert all(r is results[0] for r in results)
+
+    def test_does_not_expose_partial_instance_to_other_threads(self):
+        initializing = Event()
+        finish_initialization = Event()
+        second_started = Event()
+        second_returned = Event()
+        results = []
+
+        class SlowService:
+            def __init__(self):
+                initializing.set()
+                finish_initialization.wait()
+
+        context = Context(Container({'s': Singleton(SlowService, {})}))
+
+        def resolve_first():
+            results.append(context.get('s'))
+
+        def resolve_second():
+            second_started.set()
+            results.append(context.get('s'))
+            second_returned.set()
+
+        first = Thread(target=resolve_first)
+        second = Thread(target=resolve_second)
+        first.start()
+        try:
+            assert initializing.wait(1)
+            second.start()
+            assert second_started.wait(1)
+            assert not second_returned.wait(0.05)
+        finally:
+            finish_initialization.set()
+            first.join(1)
+            if second.ident is not None:
+                second.join(1)
+
+        assert not first.is_alive()
+        assert not second.is_alive()
+        assert second_returned.is_set()
+        assert len(results) == 2
+        assert results[0] is results[1]
 
     def test_init_failure_does_not_cache_partial_instance(self):
         FailingService.attempts = 0
@@ -465,6 +513,21 @@ class TestContextSingleton:
         other = ContextSingleton('tests.test_resources.SampleService', {'name': Parameter('x')})
         context = Context(Container({'s': resource, 'o': other}))
         assert context.get('s') is not context.get('o')
+
+    def test_none_result_raises(self):
+        calls = 0
+
+        def factory(lazy):
+            nonlocal calls
+            calls += 1
+            return None
+
+        context = Context(Container({'s': ContextSingleton(factory, {})}))
+
+        for _ in range(2):
+            with pytest.raises(ValueError, match='Service resolution returned None'):
+                context.get('s')
+        assert calls == 2
 
     def test_init_failure_does_not_cache_partial_instance(self):
         FailingService.attempts = 0
