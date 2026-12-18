@@ -38,7 +38,7 @@ tests/               # um test_<modulo>.py por módulo + conftest.py com fixture
 - Módulos usam o `ContextBuilder` no `define_context`: `ContextBuilder(context).add_<recurso>(...).build()` (interface fluente; `build()` dá um `nested` no context pai com um `Container`).
 - Nomes de recursos usan notação com ponto (`parameter.foo`); `Group` casa nomes com regex e expõe o grupo nomeado `(?P<name>...)`.
 - Erros em `error.py`: `CDIException(message, container)` guarda `.container`; `ResourceNotFoundException(resource_name, container)` guarda `.resource_name`.
-- `Service` instancia com `object.__new__`, faz `yield` da instância antes de chamar `__init__` e injeta os parâmetros depois — sempre decorado com `@safe_reference()` para suportar ciclos (`Self()` e referências circulares entre serviços).
+- `Service` aceita classe/factory direta, path string ou referência. Classes com `object.__new__` são expostas antes do `__init__` para suportar ciclos; classes com `__new__` próprio usam a construção normal. Factories podem retornar valores diretamente ou ser geradoras — a resolução é sempre decorada com `@safe_reference()`.
 - `safe_reference()` usa `WeakKeyDictionary` + `ContextVar`; o valor retornado é o último `yield`.
 - Tipagem com `typing` (`Any`, `Mapping`, `Optional`, `Iterable`, `Type`, `Union`). Checagem de erro curta pode ir na mesma linha (`if resource is None: raise ...`).
 - **Line endings**: os fontes `.py` usam **CRLF** (padrão Windows). Preserve CRLF ao editar/criar arquivos Python.
@@ -47,7 +47,7 @@ tests/               # um test_<modulo>.py por módulo + conftest.py com fixture
 
 - pytest com classes `TestX` e métodos `test_*`; um arquivo `tests/test_<modulo>.py` por módulo.
 - Fixtures compartilhadas em `tests/conftest.py` (`app`, `empty_context`, `context_with_param`).
-- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 168 testes).
+- Cada mudança de comportamento precisa de teste novo em `tests/`; manter a contagem crescendo (hoje 176 testes).
 
 ## CI e publish (GitHub Actions)
 

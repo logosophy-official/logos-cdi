@@ -68,6 +68,25 @@ class SampleService:
         self.count = count
 
 
+class CustomNewService:
+
+    def __new__(cls, name):
+        instance = super().__new__(cls)
+        instance.new_name = name
+        return instance
+
+    def __init__(self, name):
+        self.name = name
+
+
+class FailingService:
+    attempts = 0
+
+    def __init__(self):
+        type(self).attempts += 1
+        raise ValueError('boom')
+
+
 class TestService:
 
     def test_resolve_with_string_class_path(self):
@@ -110,6 +129,23 @@ class TestService:
         )
         result = service.resolve(context)
         assert result.count == 0
+
+    def test_resolve_with_direct_class(self):
+        service = Service(SampleService, {'name': 'direct'})
+        result = service.resolve(Context(Container({})))
+        assert isinstance(result, SampleService)
+        assert result.name == 'direct'
+
+    def test_resolve_with_custom_new(self):
+        service = Service('tests.test_resources.CustomNewService', {'name': 'custom'})
+        result = service.resolve(Context(Container({})))
+        assert result.new_name == 'custom'
+        assert result.name == 'custom'
+
+    def test_resolve_builtin_dict(self):
+        service = Service('builtins.dict', {'name': 'built-in'})
+        result = service.resolve(Context(Container({})))
+        assert result == {'name': 'built-in'}
 
 
 class SelfRefService:
@@ -201,6 +237,20 @@ class TestServiceFactory:
         assert resolved['called'] is True
         assert params == {'x': 1}
 
+    def test_regular_factory_returns_value(self):
+        def my_factory(resolve_params):
+            return resolve_params()['name'].upper()
+
+        context = Context(Container({
+            'factory': Parameter(my_factory),
+            'svc': Service(Reference('factory'), {'name': Parameter('hello')}),
+        }))
+        assert context.get('svc') == 'HELLO'
+
+    def test_direct_regular_factory(self):
+        service = Service(lambda resolve_params: resolve_params()['name'].upper(), {'name': Parameter('hello')})
+        assert service.resolve(Context(Container({}))) == 'HELLO'
+
 
 class TestServiceMutualReference:
 
@@ -280,6 +330,16 @@ class TestSingleton:
         for t in threads: t.start()
         for t in threads: t.join()
         assert all(r is results[0] for r in results)
+
+    def test_init_failure_does_not_cache_partial_instance(self):
+        FailingService.attempts = 0
+        context = Context(Container({
+            's': Singleton('tests.test_resources.FailingService', {}),
+        }))
+        for _ in range(2):
+            with pytest.raises(ValueError, match='boom'):
+                context.get('s')
+        assert FailingService.attempts == 2
 
     def test_singleton_resolves_with_application_context(self):
         """Singleton resolve classe e parâmetros com a Application, não com o contexto corrente."""
@@ -390,3 +450,13 @@ class TestContextSingleton:
         other = ContextSingleton('tests.test_resources.SampleService', {'name': Parameter('x')})
         context = Context(Container({'s': resource, 'o': other}))
         assert context.get('s') is not context.get('o')
+
+    def test_init_failure_does_not_cache_partial_instance(self):
+        FailingService.attempts = 0
+        context = Context(Container({
+            's': ContextSingleton('tests.test_resources.FailingService', {}),
+        }))
+        for _ in range(2):
+            with pytest.raises(ValueError, match='boom'):
+                context.get('s')
+        assert FailingService.attempts == 2

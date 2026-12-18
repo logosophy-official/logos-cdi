@@ -1,7 +1,9 @@
-from typing import Any, Mapping, Union
+from typing import Any, Callable, Mapping, Union
 from threading import Lock
+from types import GeneratorType
 from weakref import WeakKeyDictionary
 from logos_cdi.abstract import AbstractResource, AbstractContext, AbstractReference
+from logos_cdi.references import Class
 from logos_cdi.util import safe_reference
 
 class Parameter(AbstractResource):
@@ -27,22 +29,29 @@ class Parameter(AbstractResource):
 
 class Service(AbstractResource):
 
-    def __init__(self, class_or_factory: Union[AbstractReference, str], parameters: Mapping[str, Any]):
+    def __init__(self, class_or_factory: Union[AbstractReference, str, Callable[..., Any]], parameters: Mapping[str, Any]):
         super().__init__()
-        from logos_cdi.references import Class
-        self._class_or_factory = class_or_factory if isinstance(class_or_factory, AbstractReference) else Class(class_or_factory)
+        self._class_or_factory = Class(class_or_factory) if isinstance(class_or_factory, str) else class_or_factory
         self._parameters = parameters
 
     @safe_reference()
     def resolve(self, context: AbstractContext, name: str = 'anonymous') -> Any:
-        factory = self._class_or_factory.get(context, name)
+        factory = self._class_or_factory.get(context, name) if isinstance(self._class_or_factory, AbstractReference) else self._class_or_factory
         if isinstance(factory, type):
-            instance = object.__new__(factory)
-            yield instance
-            parameters = Parameter(self._parameters).resolve(context, name)
-            instance.__init__(**parameters)
+            if factory.__new__ is object.__new__:
+                instance = object.__new__(factory)
+                yield instance
+                parameters = Parameter(self._parameters).resolve(context, name)
+                instance.__init__(**parameters)
+            else:
+                parameters = Parameter(self._parameters).resolve(context, name)
+                yield factory(**parameters)
         else:
-            yield from factory(lambda: Parameter(self._parameters).resolve(context, name))
+            result = factory(lambda: Parameter(self._parameters).resolve(context, name))
+            if isinstance(result, GeneratorType):
+                yield from result
+            else:
+                yield result
 
 
 class Singleton(Service):
@@ -57,8 +66,12 @@ class Singleton(Service):
             with self.lock:
                 if self.instance is None:
                     application = context.get('application') if context.has('application') else context
-                    for instance in Service.resolve.__wrapped__(self, application, name):
-                        self.instance = instance
+                    try:
+                        for instance in Service.resolve.__wrapped__(self, application, name):
+                            self.instance = instance
+                    except BaseException:
+                        self.instance = None
+                        raise
         return self.instance
 
 
@@ -73,6 +86,10 @@ class ContextSingleton(Service):
         if context not in self.cache.keys():
             with self.lock:
                 if context not in self.cache.keys():
-                    for instance in Service.resolve.__wrapped__(self, context, name):
-                        self.cache[context] = instance
+                    try:
+                        for instance in Service.resolve.__wrapped__(self, context, name):
+                            self.cache[context] = instance
+                    except BaseException:
+                        self.cache.pop(context, None)
+                        raise
         return self.cache[context]

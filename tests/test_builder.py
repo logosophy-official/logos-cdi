@@ -33,6 +33,14 @@ class TestContextBuilder:
         child = ContextBuilder(context_with_param).build(type=CustomContext)
         assert isinstance(child, CustomContext)
 
+    def test_build_with_custom_type_from_application(self):
+        class CustomContext(Context):
+            pass
+        app = Application(modules=[])
+        child = ContextBuilder(app).build(type=CustomContext)
+        assert isinstance(child, CustomContext)
+        assert child.get('application') is app
+
     def test_add_parameter(self, context_with_param):
         child = ContextBuilder(context_with_param).add_parameter('child.name', 'test').build()
         assert child.get('child.name') == 'test'
